@@ -80,7 +80,11 @@ static uint32_t r32(void)
     return t ^ t >> 14;
 }
 static float rnd(void) { return (float)(r32() >> 8) * (1.f / 16777216.f); }
-static int rn(int n) { return (int)((uint64_t)r32() * (uint32_t)n >> 32); }
+static int rn(int n)                         /* 0 .. n-1; no 64-bit product: the FM-1's core can spoil a register there (felucca-bsp docs/CPU.md) */
+{
+    uint32_t r = r32(), k = (uint32_t)n;
+    return (int)(((r >> 16) * k + ((r & 0xFFFFu) * k >> 16)) >> 16);
+}
 static float noise(void) { s.nz = (int32_t)((uint32_t)s.nz * 1664525u + 1013904223u); return (float)s.nz * (1.f / 2147483648.f); }
 static uint8_t q8(float x) { int i = (int)(x * 255.f + .5f); return (uint8_t)(i < 1 ? 1 : i > 255 ? 255 : i); }
 static int lim(int x, int a, int b) { return x < a ? a : x > b ? b : x; }
