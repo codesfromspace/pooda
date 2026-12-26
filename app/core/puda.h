@@ -2,15 +2,11 @@
  * Puda: a dusty, swinging house machine that plays by itself. No hardware in here. */
 #pragma once
 #include <stdint.h>
-#ifdef PD_FM1
-#ifndef PLAT_HOST                            /* the FM-1 build has these two and no string.h */
+#if __has_include(<string.h>)
+#include <string.h>
+#else                                        /* the FM-1 build has these two and no string.h */
 void *memset(void *d, int c, unsigned n);
 void *memcpy(void *d, const void *s, unsigned n);
-#else
-#include <string.h>
-#endif
-#else
-#include <string.h>
 #endif
 #define PD_SR 44100
 #define PD_NSONG 6
