@@ -3,20 +3,58 @@
 const LAYERS = ['kick', 'tick', 'bass', 'chord', 'mel', 'dust'];
 // prog: [bass root, four chord notes], in semitones from the key
 const SONGS = [
-  { name: 'Mokrý sníh', bpm: 120, key: 5, swing: 57, bars: 4, kick: 'four', stab: 1, pad: .7, seed: 11, dust: 45, mist: 50, mem: 70,
+  { name: 'Mokrý sníh', bpm: 120, key: 5, dust: 45, swing: 57, mist: 50, mem: 70, bars: 4, kick: 'four', stab: 1, pad: 0.7, hats: 0, tone: 0, scale: 0, cut: 1, seed: 11,
     prog: [[0, [3, 7, 10, 14]], [-4, [3, 7, 10, 12]], [0, [3, 7, 10, 14]], [-2, [2, 5, 8, 12]]] },
-  { name: 'Ranní tramvaj', bpm: 123, key: 9, swing: 60, bars: 2, kick: 'four', stab: 1, pad: .35, seed: 29, dust: 35, mist: 30, mem: 60,
+  { name: 'Ranní tramvaj', bpm: 123, key: 9, dust: 35, swing: 60, mist: 30, mem: 60, bars: 2, kick: 'four', stab: 1, pad: 0.35, hats: 0, tone: 0, scale: 0, cut: 1, seed: 29,
     prog: [[0, [3, 7, 10, 14]], [5, [3, 7, 9, 12]], [0, [2, 3, 7, 10]], [-2, [2, 5, 9, 12]]] },
-  { name: 'Skříň po babičce', bpm: 112, key: 2, swing: 62, bars: 2, kick: 'broken', stab: .5, pad: 1, seed: 47, dust: 70, mist: 60, mem: 75,
+  { name: 'Skříň po babičce', bpm: 112, key: 2, dust: 70, swing: 62, mist: 60, mem: 75, bars: 2, kick: 'broken', stab: 0.5, pad: 1, hats: 0, tone: 0, scale: 0, cut: 1, seed: 47,
     prog: [[-4, [0, 3, 7, 10]], [-2, [2, 5, 8, 12]], [0, [3, 7, 10, 14]], [0, [2, 3, 7, 10]]] },
-  { name: 'Lampa na chodbě', bpm: 118, key: 0, swing: 55, bars: 8, kick: 'four', stab: 1, pad: .15, seed: 63, dust: 50, mist: 72, mem: 85,
+  { name: 'Lampa na chodbě', bpm: 118, key: 0, dust: 50, swing: 55, mist: 72, mem: 85, bars: 8, kick: 'four', stab: 1, pad: 0.15, hats: 0, tone: 0, scale: 0, cut: 1, seed: 63,
     prog: [[0, [3, 7, 10, 14]], [0, [3, 5, 10, 14]]] },
-  { name: 'Dlouhé pondělí', bpm: 98, key: 7, swing: 64, bars: 2, kick: 'broken', stab: .4, pad: .9, seed: 88, dust: 60, mist: 55, mem: 65,
+  { name: 'Dlouhé pondělí', bpm: 98, key: 7, dust: 60, swing: 64, mist: 55, mem: 65, bars: 2, kick: 'broken', stab: 0.4, pad: 0.9, hats: 0, tone: 0, scale: 0, cut: 1, seed: 88,
     prog: [[0, [3, 7, 10, 14]], [-5, [2, 5, 10, 14]], [-4, [3, 7, 10, 12]], [5, [3, 7, 8, 12]]] },
-  { name: 'Prázdný byt', bpm: 116, key: 3, swing: 56, bars: 4, kick: 'none', stab: .3, pad: 1, seed: 105, dust: 55, mist: 65, mem: 50,
+  { name: 'Prázdný byt', bpm: 116, key: 3, dust: 55, swing: 56, mist: 65, mem: 50, bars: 4, kick: 'none', stab: 0.3, pad: 1, hats: 0, tone: 0, scale: 0, cut: 1, seed: 105,
     prog: [[-4, [3, 7, 10, 14]], [0, [3, 7, 10, 14]], [-2, [2, 5, 10, 14]], [5, [3, 7, 8, 12]]] },
+  { name: 'Sníh na kolejích', bpm: 121, key: 1, dust: 50, swing: 58, mist: 58, mem: 72, bars: 4, kick: 'four', stab: 0.9, pad: 0.6, hats: 1, tone: 2, scale: 0, cut: 0.9, seed: 131,
+    prog: [[-4, [3, 7, 10, 12]], [3, [2, 5, 7, 10]], [0, [3, 7, 10, 14]], [-2, [3, 5, 8, 12]]] },
+  { name: 'Zadní dvůr', bpm: 124, key: 10, dust: 30, swing: 63, mist: 25, mem: 55, bars: 2, kick: 'step', stab: 1, pad: 0.3, hats: 2, tone: 0, scale: 1, cut: 1.3, seed: 158,
+    prog: [[0, [3, 7, 10, 14]], [5, [3, 7, 9, 12]]] },
+  { name: 'Rozsvícený výtah', bpm: 119, key: 4, dust: 40, swing: 57, mist: 40, mem: 65, bars: 2, kick: 'four', stab: 0.8, pad: 0.8, hats: 0, tone: 1, scale: 0, cut: 1.1, seed: 173,
+    prog: [[3, [2, 5, 7, 10]], [-2, [2, 5, 8, 12]], [0, [3, 7, 10, 14]], [-4, [3, 7, 10, 12]]] },
+  { name: 'Kino po půlnoci', bpm: 110, key: 8, dust: 75, swing: 61, mist: 62, mem: 78, bars: 4, kick: 'heart', stab: 0.6, pad: 0.9, hats: 1, tone: 2, scale: 0, cut: 0.8, seed: 196,
+    prog: [[0, [3, 7, 10, 14]], [5, [3, 7, 8, 12]], [-4, [3, 7, 10, 12]], [-5, [2, 5, 10, 14]]] },
+  { name: 'Vlhké zdivo', bpm: 122, key: 2, dust: 55, swing: 54, mist: 80, mem: 88, bars: 8, kick: 'four', stab: 1, pad: 0.25, hats: 1, tone: 3, scale: 2, cut: 0.7, seed: 211,
+    prog: [[0, [3, 7, 10, 12]], [1, [3, 5, 8, 12]]] },
+  { name: 'Poslední metro', bpm: 125, key: 6, dust: 40, swing: 56, mist: 45, mem: 60, bars: 4, kick: 'four', stab: 1, pad: 0.45, hats: 2, tone: 1, scale: 0, cut: 1, seed: 239,
+    prog: [[0, [3, 5, 10, 14]], [-4, [3, 7, 10, 12]]] },
+  { name: 'Kaštany', bpm: 104, key: 5, dust: 65, swing: 65, mist: 48, mem: 62, bars: 2, kick: 'broken', stab: 0.6, pad: 0.85, hats: 0, tone: 2, scale: 1, cut: 1, seed: 257,
+    prog: [[0, [3, 7, 10, 14]], [2, [5, 9, 12, 14]], [5, [3, 7, 9, 12]], [-2, [2, 5, 9, 12]]] },
+  { name: 'Kotelna', bpm: 127, key: 0, dust: 60, swing: 53, mist: 85, mem: 82, bars: 8, kick: 'four', stab: 0.8, pad: 0.1, hats: 2, tone: 3, scale: 2, cut: 0.55, seed: 274,
+    prog: [[0, [3, 7, 10, 12]], [0, [0, 5, 7, 10]]] },
+  { name: 'Zimní čekárna', bpm: 90, key: 9, dust: 70, swing: 58, mist: 70, mem: 70, bars: 4, kick: 'heart', stab: 0.2, pad: 1, hats: 3, tone: 1, scale: 0, cut: 0.8, seed: 293,
+    prog: [[-4, [3, 7, 10, 12]], [-5, [2, 5, 10, 14]], [0, [3, 7, 10, 14]], [3, [2, 5, 7, 10]]] },
+  { name: 'Pavučiny', bpm: 117, key: 3, dust: 55, swing: 59, mist: 60, mem: 40, bars: 2, kick: 'broken', stab: 0.7, pad: 0.7, hats: 2, tone: 1, scale: 1, cut: 0.9, seed: 318,
+    prog: [[0, [2, 3, 7, 10]], [-2, [2, 5, 9, 12]], [0, [3, 7, 10, 14]], [2, [5, 9, 12, 14]]] },
+  { name: 'Telefonní budka', bpm: 122, key: 7, dust: 45, swing: 62, mist: 35, mem: 58, bars: 2, kick: 'step', stab: 0.9, pad: 0.5, hats: 0, tone: 2, scale: 0, cut: 1.2, seed: 337,
+    prog: [[5, [3, 7, 8, 12]], [0, [3, 7, 10, 14]], [-2, [2, 5, 8, 12]], [3, [2, 5, 7, 10]]] },
+  { name: 'Cizí kabát', bpm: 114, key: 1, dust: 50, swing: 60, mist: 52, mem: 74, bars: 4, kick: 'four', stab: 0.7, pad: 0.9, hats: 1, tone: 0, scale: 1, cut: 1, seed: 352,
+    prog: [[5, [3, 7, 9, 12]], [0, [3, 7, 10, 14]]] },
+  { name: 'Prádelna', bpm: 126, key: 11, dust: 35, swing: 57, mist: 42, mem: 55, bars: 1, kick: 'four', stab: 1, pad: 0.2, hats: 2, tone: 2, scale: 0, cut: 1.2, seed: 379,
+    prog: [[0, [3, 7, 10, 14]], [0, [3, 7, 10, 14]], [-4, [3, 7, 10, 12]], [-2, [2, 5, 8, 12]]] },
+  { name: 'Mlha nad Vltavou', bpm: 84, key: 2, dust: 60, swing: 50, mist: 88, mem: 80, bars: 8, kick: 'none', stab: 0, pad: 1, hats: 3, tone: 3, scale: 0, cut: 0.7, seed: 398,
+    prog: [[0, [3, 5, 10, 14]], [-4, [3, 7, 10, 12]], [5, [3, 7, 8, 12]], [0, [2, 5, 7, 10]]] },
+  { name: 'Okno do dvora', bpm: 108, key: 10, dust: 55, swing: 63, mist: 46, mem: 66, bars: 2, kick: 'step', stab: 0.5, pad: 0.9, hats: 1, tone: 0, scale: 0, cut: 1, seed: 421,
+    prog: [[-4, [3, 7, 10, 12]], [-2, [3, 5, 8, 12]], [0, [3, 7, 10, 14]], [0, [3, 5, 10, 14]]] },
+  { name: 'Vypnuté rádio', bpm: 100, key: 6, dust: 95, swing: 61, mist: 66, mem: 60, bars: 4, kick: 'heart', stab: 0.5, pad: 0.7, hats: 1, tone: 1, scale: 2, cut: 0.8, seed: 443,
+    prog: [[0, [3, 7, 10, 12]], [1, [3, 5, 8, 12]], [0, [3, 7, 10, 12]], [-2, [3, 5, 8, 12]]] },
+  { name: 'Půlnoční linka', bpm: 123, key: 8, dust: 45, swing: 56, mist: 68, mem: 84, bars: 4, kick: 'four', stab: 1, pad: 0.5, hats: 0, tone: 3, scale: 0, cut: 0.8, seed: 467,
+    prog: [[0, [3, 7, 10, 14]], [-5, [2, 5, 10, 14]]] },
+  { name: 'Než se rozední', bpm: 76, key: 4, dust: 50, swing: 50, mist: 75, mem: 45, bars: 8, kick: 'none', stab: 0, pad: 1, hats: 3, tone: 1, scale: 1, cut: 1.1, seed: 489,
+    prog: [[0, [3, 7, 10, 14]], [5, [3, 7, 9, 12]], [-2, [2, 5, 9, 12]], [2, [5, 9, 12, 14]]] },
 ];
-const SCALE = [0, 2, 3, 7, 10];
+const SCALES = [[0, 2, 3, 7, 10], [0, 2, 3, 7, 9], [0, 1, 3, 7, 10]];
+// melody: keys, glass, felt, reed: brightness and its decay, bell level, ratio and decay, length, level, attack
+const TONES = [[.9, .35, .28, 3.003, .06, 1.1, .19, 220], [.35, .5, .55, 7.013, .3, 1.7, .16, 220], [.5, .09, .14, 2.002, .03, .5, .24, 160], [1.6, 1.2, .12, 1.004, .8, 2.2, .12, 14]];
 const TAU = Math.PI * 2;
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 const sat = x => x < -3 ? -1 : x > 3 ? 1 : x * (27 + x * x) / (27 + 9 * x * x);
@@ -68,11 +106,19 @@ class Puda {
     const a = Array(32).fill(0), t = this.g.kick;
     if (t === 'four') { for (let i = 0; i < 32; i += 4) a[i] = 1; if (this.rnd() < .6) a[31 - (this.rnd() * 2 | 0)] = .35; }
     if (t === 'broken') { for (const i of [0, 10, 16, 23, 26]) a[i] = i % 16 ? .75 : 1; if (this.rnd() < .5) a[7] = .4; }
+    if (t === 'step') { a[0] = a[16] = 1; a[10] = a[26] = .85; if (this.rnd() < .6) a[23] = .4; }
+    if (t === 'heart') { a[0] = a[16] = .9; a[3] = a[19] = .55; }
     return a;
   }
-  mkHat() { return Array.from({ length: 32 }, (_, i) => i % 4 === 2 ? .7 + this.rnd() * .25 : this.rnd() < .5 ? .12 + this.rnd() * .25 : 0); }
-  mkClap() { const a = Array(32).fill(0); a[4] = a[12] = a[20] = a[28] = .6; if (this.g.kick === 'none') a.fill(0); else if (this.rnd() < .5) a[15 + 16 * (this.rnd() * 2 | 0)] = .25; return a; }
-  mkWood() { const a = Array(32).fill(0), n = 5 + (this.rnd() * 3 | 0), r = this.rnd() * 16 | 0; for (let i = 0; i < n; i++) a[((i * 32 / n | 0) + r) % 32] = .25 + this.rnd() * .4; return a; }
+  mkHat() {
+    const h = this.g.hats;
+    if (h === 1) return Array.from({ length: 32 }, (_, i) => i % 4 === 2 ? .5 + this.rnd() * .2 : this.rnd() < .12 ? .15 : 0);
+    if (h === 2) return Array.from({ length: 32 }, (_, i) => (i % 4 === 2 ? .6 : i % 2 ? .2 : .32) + this.rnd() * .15);
+    if (h === 3) return Array(32).fill(0);
+    return Array.from({ length: 32 }, (_, i) => i % 4 === 2 ? .7 + this.rnd() * .25 : this.rnd() < .5 ? .12 + this.rnd() * .25 : 0);
+  }
+  mkClap() { const a = Array(32).fill(0); a[4] = a[12] = a[20] = a[28] = .6; if (this.g.kick === 'none' || this.g.hats === 3) a.fill(0); else if (this.rnd() < .5) a[15 + 16 * (this.rnd() * 2 | 0)] = .25; return a; }
+  mkWood() { const a = Array(32).fill(0), n = (this.g.hats === 3 ? 2 : 5) + (this.rnd() * 3 | 0), r = this.rnd() * 16 | 0; for (let i = 0; i < n; i++) a[((i * 32 / n | 0) + r) % 32] = .25 + this.rnd() * .4; return a; }
   mkBass() {
     const a = Array(32).fill(0), s = [2, 3, 6, 7, 10, 11, 14, 18, 19, 22, 23, 26, 27, 30], n = 4 + (this.rnd() * 3 | 0);
     if (this.g.kick !== 'four') a[0] = [0, 5, .9];
@@ -140,7 +186,7 @@ class Puda {
     if (mm && this.act(4)) this.at(8 + lo * 22 * j(), () => this.note(mm[0], mm[1]));
     this.step++;
   }
-  deg(d) { return 60 + this.par.key - (this.par.key > 6 ? 12 : 0) + SCALE[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5) + 12 * this.oct; }
+  deg(d) { return 60 + this.par.key - (this.par.key > 6 ? 12 : 0) + SCALES[this.g.scale][((d % 5) + 5) % 5] + 12 * Math.floor(d / 5) + 12 * this.oct; }
   note(d, v) { const m = this.m[this.mi = (this.mi + 1) % 6]; m.t = 0; m.p = m.q = 0; m.f = hz(this.deg(d)); m.v = v; m.pan = .3 + .4 * (((d * 7) % 5) / 4); this.pk[4] = 1; }
 
   msg(c) {
@@ -193,7 +239,7 @@ class Puda {
   process(L, R) {
     const sr = this.sr, P = this.par, N = L.length, dust = P.dust / 100, mist = P.mist / 100;
     const sd = this.sd = sr * 60 / P.bpm / 4, a = [0, 0], b = [0, 0];
-    const cut = 2600 * Math.pow(.17, mist), fb = this.thr ? .86 : .34 + .28 * mist, ds = this.thr ? 1 : .22 + .25 * mist, rs = .12 + .4 * mist;
+    const cut = 2600 * this.g.cut * Math.pow(.17, mist), T = TONES[this.g.tone], fb = this.thr ? .86 : .34 + .28 * mist, ds = this.thr ? 1 : .22 + .25 * mist, rs = .12 + .4 * mist;
     const mlp = 1 - Math.exp(-TAU * (17000 * Math.pow(.3, mist * .6 + dust * .5)) / sr), klp = 1 - Math.exp(-TAU * (5000 * Math.pow(.05, mist)) / sr);
     const d1 = 1 - Math.exp(-TAU * 2300 / sr), d2 = 1 - Math.exp(-TAU * 260 / sr);
     for (let n = 0; n < N; n++) {
@@ -228,7 +274,7 @@ class Puda {
       const cl = (a[0] * .8 + b[0] * .52) * duck, cr = (a[1] * .8 + b[1] * .52) * duck;
       // melody: soft two-operator keys
       let ml = 0, mr = 0;
-      for (const m of this.m) if (m.t < 5) { m.t += dtm; const f = m.f * wow / sr; m.p += f; m.q += f * 3.003; const e = Math.exp(-m.t / 1.1) * Math.min(1, m.t * 220); const o = Math.sin(TAU * m.p + (.9 * m.v * Math.exp(-m.t / .35)) * Math.sin(TAU * m.p) + .28 * m.v * Math.exp(-m.t / .06) * Math.sin(TAU * m.q)) * e * m.v * .19; ml += o * (1 - m.pan); mr += o * m.pan; }
+      for (const m of this.m) if (m.t < 5) { m.t += dtm; const f = m.f * wow / sr; m.p += f; m.q += f * T[3]; const e = Math.exp(-m.t / T[5]) * Math.min(1, m.t * T[7]); const o = Math.sin(TAU * m.p + (T[0] * m.v * Math.exp(-m.t / T[1])) * Math.sin(TAU * m.p) + T[2] * m.v * Math.exp(-m.t / T[4]) * Math.sin(TAU * m.q)) * e * m.v * T[6]; ml += o * (1 - m.pan); mr += o * m.pan; }
       ml *= 1.5; mr *= 1.5;
       // dust: crackle, hiss, the bump of a record going round
       const D = this.cr; let dl = 0, dr = 0;

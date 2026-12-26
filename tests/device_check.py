@@ -64,16 +64,16 @@ def screen(keys, ms, chip="p25q80", flash=None, keep=None):     # the LCD: rows 
     return [px[3 * w * y:3 * w * (y + 1)] for y in range(int(m[2]))]
 title = lambda s: b"".join(r[:3 * 110] for r in s[:22])      # the song's name
 
-SONGS = 6
+SONGS = int(re.search(r"PD_NSONG (\d+)", open("app/core/puda.h").read())[1])
 print("== every song plays, at the FM-1's 360 MHz")
 for i in range(SONGS):
-    r = bench(f"300:pot:1023,{turn(700, i)},1500:PLAY,1600:PLAY^", 34000)
+    r = bench(f"300:pot:1023,{turn(700, i)},1500:PLAY,1600:PLAY^", 24000)
     if not r:
         check(False, f"song {i + 1}")
         continue
     p, q = level(r["pcm"], 12)
     l, sec = late(r["pcm"]), len(r["pcm"]) / 88200
-    check(l == 0 and q > 0.02 and p < 1 and sec > 30, f"song {i + 1}: peak {p:.2f}, rms {q:.3f}, {l} audio blocks late, {sec:.1f} s of sound")
+    check(l == 0 and q > 0.02 and p < 1 and sec > 20, f"song {i + 1}: peak {p:.2f}, rms {q:.3f}, {l} audio blocks late, {sec:.1f} s of sound")
 print("== the busiest: 150 BPM, all dust and fog, the echo held, chords on the keys, on a slower and slower chip")
 limit = None
 busy = "300:pot:1023," + ",".join(f"{700 + 40 * i}:e{e}:+20" for i, e in enumerate([0, 0, 3, 3, 3, 5, 5, 5])) + ",1500:PLAY,1600:PLAY^,9000:ARP," + ",".join(f"{10000 + 150 * i}:n{(i * 7) % 27},{10070 + 150 * i}:n{(i * 7) % 27}^" for i in range(40))

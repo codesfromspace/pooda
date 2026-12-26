@@ -2,11 +2,11 @@
 
 Zaprášený, houpavý house pro kapesní syntezátor M-VAVE FM-1. Hraje sám, pomalu si zapomíná a dá se do něj sahat.
 
-**Stav: 0.1, zatím jen v emulátoru.**
+**Stav: 0.2. Verze 0.1 běží na skutečném FM-1 (od 26. prosince 2026), 0.2 zatím jen v emulátoru.**
 
 | Ovladač | Co dělá |
 | --- | --- |
-| SELECT, ALGO, PRESET | tempo, tónina, skladba (6 hotových a až 6 vlastních) |
+| SELECT, ALGO, PRESET | tempo, tónina, skladba (24 hotových a až 6 vlastních) |
 | KNOB 1 Prach | praskání, šum, zrno starého sampleru, kolísání výšky |
 | KNOB 2 Houpání | swing a drobné opožďování |
 | KNOB 3 Mlha | zavře filtry a přidá prostor |

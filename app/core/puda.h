@@ -9,7 +9,7 @@ void *memset(void *d, int c, unsigned n);
 void *memcpy(void *d, const void *s, unsigned n);
 #endif
 #define PD_SR 44100
-#define PD_NSONG 6
+#define PD_NSONG 24
 #define PD_NSLOT 6
 enum { L_KICK, L_TICK, L_BASS, L_CHORD, L_MEL, L_DUST, NL };
 enum { P_BPM, P_KEY, P_DUST, P_SWING, P_MIST, P_MEM, NP };

@@ -11,18 +11,46 @@
 #define SR ((float)PD_SR)
 #define MINF(a, b) ((a) < (b) ? (a) : (b))
 
-const char *const pd_song_name[PD_NSONG] = {"Mokrý sníh", "Ranní tramvaj", "Skříň po babičce", "Lampa na chodbě", "Dlouhé pondělí", "Prázdný byt"};
-enum { KICK_FOUR, KICK_BROKEN, KICK_NONE };
-typedef struct { uint8_t par[NP], bars, kick, n; float stab, pad; int32_t seed; int8_t prog[4][5]; } song_t;
-static const song_t SONG[PD_NSONG] = {      /* tempo, key, dust, swing, mist, memory; prog: the bass root and four chord notes */
-    {{120, 5, 45, 57, 50, 70}, 4, KICK_FOUR, 4, 1.f, .7f, 11, {{0, 3, 7, 10, 14}, {-4, 3, 7, 10, 12}, {0, 3, 7, 10, 14}, {-2, 2, 5, 8, 12}}},
-    {{123, 9, 35, 60, 30, 60}, 2, KICK_FOUR, 4, 1.f, .35f, 29, {{0, 3, 7, 10, 14}, {5, 3, 7, 9, 12}, {0, 2, 3, 7, 10}, {-2, 2, 5, 9, 12}}},
-    {{112, 2, 70, 62, 60, 75}, 2, KICK_BROKEN, 4, .5f, 1.f, 47, {{-4, 0, 3, 7, 10}, {-2, 2, 5, 8, 12}, {0, 3, 7, 10, 14}, {0, 2, 3, 7, 10}}},
-    {{118, 0, 50, 55, 72, 85}, 8, KICK_FOUR, 2, 1.f, .15f, 63, {{0, 3, 7, 10, 14}, {0, 3, 5, 10, 14}}},
-    {{98, 7, 60, 64, 55, 65}, 2, KICK_BROKEN, 4, .4f, .9f, 88, {{0, 3, 7, 10, 14}, {-5, 2, 5, 10, 14}, {-4, 3, 7, 10, 12}, {5, 3, 7, 8, 12}}},
-    {{116, 3, 55, 56, 65, 50}, 4, KICK_NONE, 4, .3f, 1.f, 105, {{-4, 3, 7, 10, 14}, {0, 3, 7, 10, 14}, {-2, 2, 5, 10, 14}, {5, 3, 7, 8, 12}}},
+const char *const pd_song_name[PD_NSONG] = {
+    "Mokrý sníh", "Ranní tramvaj", "Skříň po babičce", "Lampa na chodbě", "Dlouhé pondělí", "Prázdný byt",
+    "Sníh na kolejích", "Zadní dvůr", "Rozsvícený výtah", "Kino po půlnoci", "Vlhké zdivo", "Poslední metro",
+    "Kaštany", "Kotelna", "Zimní čekárna", "Pavučiny", "Telefonní budka", "Cizí kabát",
+    "Prádelna", "Mlha nad Vltavou", "Okno do dvora", "Vypnuté rádio", "Půlnoční linka", "Než se rozední"};
+enum { KICK_FOUR, KICK_BROKEN, KICK_NONE, KICK_STEP, KICK_HEART };
+enum { HATS_LOOSE, HATS_FEW, HATS_SHAKER, HATS_NONE };
+typedef struct { uint8_t par[NP], bars, kick, n, hats, tone, scale; float stab, pad, cut; int32_t seed; int8_t prog[4][5]; } song_t;
+/* tempo, key, dust, swing, mist, memory; prog: the bass root and four chord notes. New songs go to the end: a saved one
+ * keeps the number of the song it came from */
+static const song_t SONG[PD_NSONG] = {
+    {{120, 5, 45, 57, 50, 70}, 4, KICK_FOUR, 4, 0, 0, 0, 1.f, 0.7f, 1.f, 11, {{0, 3, 7, 10, 14}, {-4, 3, 7, 10, 12}, {0, 3, 7, 10, 14}, {-2, 2, 5, 8, 12}}},
+    {{123, 9, 35, 60, 30, 60}, 2, KICK_FOUR, 4, 0, 0, 0, 1.f, 0.35f, 1.f, 29, {{0, 3, 7, 10, 14}, {5, 3, 7, 9, 12}, {0, 2, 3, 7, 10}, {-2, 2, 5, 9, 12}}},
+    {{112, 2, 70, 62, 60, 75}, 2, KICK_BROKEN, 4, 0, 0, 0, 0.5f, 1.f, 1.f, 47, {{-4, 0, 3, 7, 10}, {-2, 2, 5, 8, 12}, {0, 3, 7, 10, 14}, {0, 2, 3, 7, 10}}},
+    {{118, 0, 50, 55, 72, 85}, 8, KICK_FOUR, 2, 0, 0, 0, 1.f, 0.15f, 1.f, 63, {{0, 3, 7, 10, 14}, {0, 3, 5, 10, 14}}},
+    {{98, 7, 60, 64, 55, 65}, 2, KICK_BROKEN, 4, 0, 0, 0, 0.4f, 0.9f, 1.f, 88, {{0, 3, 7, 10, 14}, {-5, 2, 5, 10, 14}, {-4, 3, 7, 10, 12}, {5, 3, 7, 8, 12}}},
+    {{116, 3, 55, 56, 65, 50}, 4, KICK_NONE, 4, 0, 0, 0, 0.3f, 1.f, 1.f, 105, {{-4, 3, 7, 10, 14}, {0, 3, 7, 10, 14}, {-2, 2, 5, 10, 14}, {5, 3, 7, 8, 12}}},
+    {{121, 1, 50, 58, 58, 72}, 4, KICK_FOUR, 4, 1, 2, 0, 0.9f, 0.6f, 0.9f, 131, {{-4, 3, 7, 10, 12}, {3, 2, 5, 7, 10}, {0, 3, 7, 10, 14}, {-2, 3, 5, 8, 12}}},
+    {{124, 10, 30, 63, 25, 55}, 2, KICK_STEP, 2, 2, 0, 1, 1.f, 0.3f, 1.3f, 158, {{0, 3, 7, 10, 14}, {5, 3, 7, 9, 12}}},
+    {{119, 4, 40, 57, 40, 65}, 2, KICK_FOUR, 4, 0, 1, 0, 0.8f, 0.8f, 1.1f, 173, {{3, 2, 5, 7, 10}, {-2, 2, 5, 8, 12}, {0, 3, 7, 10, 14}, {-4, 3, 7, 10, 12}}},
+    {{110, 8, 75, 61, 62, 78}, 4, KICK_HEART, 4, 1, 2, 0, 0.6f, 0.9f, 0.8f, 196, {{0, 3, 7, 10, 14}, {5, 3, 7, 8, 12}, {-4, 3, 7, 10, 12}, {-5, 2, 5, 10, 14}}},
+    {{122, 2, 55, 54, 80, 88}, 8, KICK_FOUR, 2, 1, 3, 2, 1.f, 0.25f, 0.7f, 211, {{0, 3, 7, 10, 12}, {1, 3, 5, 8, 12}}},
+    {{125, 6, 40, 56, 45, 60}, 4, KICK_FOUR, 2, 2, 1, 0, 1.f, 0.45f, 1.f, 239, {{0, 3, 5, 10, 14}, {-4, 3, 7, 10, 12}}},
+    {{104, 5, 65, 65, 48, 62}, 2, KICK_BROKEN, 4, 0, 2, 1, 0.6f, 0.85f, 1.f, 257, {{0, 3, 7, 10, 14}, {2, 5, 9, 12, 14}, {5, 3, 7, 9, 12}, {-2, 2, 5, 9, 12}}},
+    {{127, 0, 60, 53, 85, 82}, 8, KICK_FOUR, 2, 2, 3, 2, 0.8f, 0.1f, 0.55f, 274, {{0, 3, 7, 10, 12}, {0, 0, 5, 7, 10}}},
+    {{90, 9, 70, 58, 70, 70}, 4, KICK_HEART, 4, 3, 1, 0, 0.2f, 1.f, 0.8f, 293, {{-4, 3, 7, 10, 12}, {-5, 2, 5, 10, 14}, {0, 3, 7, 10, 14}, {3, 2, 5, 7, 10}}},
+    {{117, 3, 55, 59, 60, 40}, 2, KICK_BROKEN, 4, 2, 1, 1, 0.7f, 0.7f, 0.9f, 318, {{0, 2, 3, 7, 10}, {-2, 2, 5, 9, 12}, {0, 3, 7, 10, 14}, {2, 5, 9, 12, 14}}},
+    {{122, 7, 45, 62, 35, 58}, 2, KICK_STEP, 4, 0, 2, 0, 0.9f, 0.5f, 1.2f, 337, {{5, 3, 7, 8, 12}, {0, 3, 7, 10, 14}, {-2, 2, 5, 8, 12}, {3, 2, 5, 7, 10}}},
+    {{114, 1, 50, 60, 52, 74}, 4, KICK_FOUR, 2, 1, 0, 1, 0.7f, 0.9f, 1.f, 352, {{5, 3, 7, 9, 12}, {0, 3, 7, 10, 14}}},
+    {{126, 11, 35, 57, 42, 55}, 1, KICK_FOUR, 4, 2, 2, 0, 1.f, 0.2f, 1.2f, 379, {{0, 3, 7, 10, 14}, {0, 3, 7, 10, 14}, {-4, 3, 7, 10, 12}, {-2, 2, 5, 8, 12}}},
+    {{84, 2, 60, 50, 88, 80}, 8, KICK_NONE, 4, 3, 3, 0, 0.f, 1.f, 0.7f, 398, {{0, 3, 5, 10, 14}, {-4, 3, 7, 10, 12}, {5, 3, 7, 8, 12}, {0, 2, 5, 7, 10}}},
+    {{108, 10, 55, 63, 46, 66}, 2, KICK_STEP, 4, 1, 0, 0, 0.5f, 0.9f, 1.f, 421, {{-4, 3, 7, 10, 12}, {-2, 3, 5, 8, 12}, {0, 3, 7, 10, 14}, {0, 3, 5, 10, 14}}},
+    {{100, 6, 95, 61, 66, 60}, 4, KICK_HEART, 4, 1, 1, 2, 0.5f, 0.7f, 0.8f, 443, {{0, 3, 7, 10, 12}, {1, 3, 5, 8, 12}, {0, 3, 7, 10, 12}, {-2, 3, 5, 8, 12}}},
+    {{123, 8, 45, 56, 68, 84}, 4, KICK_FOUR, 2, 0, 3, 0, 1.f, 0.5f, 0.8f, 467, {{0, 3, 7, 10, 14}, {-5, 2, 5, 10, 14}}},
+    {{76, 4, 50, 50, 75, 45}, 8, KICK_NONE, 4, 3, 1, 1, 0.f, 1.f, 1.1f, 489, {{0, 3, 7, 10, 14}, {5, 3, 7, 9, 12}, {-2, 2, 5, 9, 12}, {2, 5, 9, 12, 14}}},
 };
-static const int8_t SCALE[5] = {0, 2, 3, 7, 10};
+static const int8_t SCALE[3][5] = {{0, 2, 3, 7, 10}, {0, 2, 3, 7, 9}, {0, 1, 3, 7, 10}};
+/* melody: keys, glass, felt, reed: brightness (in turns) and its decay, bell level (in turns), ratio and decay, length, level, attack */
+static const float TONE[4][8] = {{.143239f, .35f, .044563f, 3.003f, .06f, 1.1f, .285f, 220.f}, {.055704f, .5f, .087535f, 7.013f, .3f, 1.7f, .24f, 220.f},
+    {.079577f, .09f, .022282f, 2.002f, .03f, .5f, .36f, 160.f}, {.254648f, 1.2f, .019099f, 1.004f, .8f, 2.2f, .18f, 14.f}};
 static const uint8_t PMIN[NP] = {60, 0, 0, 50, 0, 0}, PMAX[NP] = {150, 11, 100, 72, 100, 100};
 
 pd_view_t pv;
@@ -106,15 +134,21 @@ static void fresh(int32_t seed)
     } else if (s.g->kick == KICK_BROKEN) {
         p->kick[0] = p->kick[16] = 255; p->kick[10] = p->kick[23] = p->kick[26] = q8(.75f);
         if (rnd() < .5f) p->kick[7] = q8(.4f);
-    }
+    } else if (s.g->kick == KICK_STEP) {
+        p->kick[0] = p->kick[16] = 255; p->kick[10] = p->kick[26] = q8(.85f);
+        if (rnd() < .6f) p->kick[23] = q8(.4f);
+    } else if (s.g->kick == KICK_HEART) { p->kick[0] = p->kick[16] = q8(.9f); p->kick[3] = p->kick[19] = q8(.55f); }
     for (i = 0; i < 32; i++)
-        if (i % 4 == 2) p->hat[i] = q8(.7f + rnd() * .25f);
+        if (s.g->hats == HATS_NONE) break;
+        else if (s.g->hats == HATS_SHAKER) p->hat[i] = q8((i % 4 == 2 ? .6f : i % 2 ? .2f : .32f) + rnd() * .15f);
+        else if (s.g->hats == HATS_FEW) { if (i % 4 == 2) p->hat[i] = q8(.5f + rnd() * .2f); else if (rnd() < .12f) p->hat[i] = q8(.15f); }
+        else if (i % 4 == 2) p->hat[i] = q8(.7f + rnd() * .25f);
         else if (rnd() < .5f) p->hat[i] = q8(.12f + rnd() * .25f);
-    if (s.g->kick != KICK_NONE) {
+    if (s.g->kick != KICK_NONE && s.g->hats != HATS_NONE) {
         for (i = 4; i < 32; i += 8) p->clap[i] = q8(.6f);
         if (rnd() < .5f) p->clap[15 + 16 * rn(2)] = q8(.25f);
     }
-    n = 5 + rn(3); r = rn(16);
+    n = (s.g->hats == HATS_NONE ? 2 : 5) + rn(3); r = rn(16);
     for (i = 0; i < n; i++) p->wood[(i * 32 / n + r) % 32] = q8(.25f + rnd() * .4f);
     n = 4 + rn(3);
     if (s.g->kick != KICK_FOUR) { p->bass[0][1] = 5; p->bass[0][2] = q8(.9f); }
@@ -199,7 +233,7 @@ static void note(int d, float v)
     mel_t *m = &s.m[s.mi = (s.mi + 1) % 6];
     int k = pv.par[P_KEY];
     m->p = m->q = m->att = 0; m->env = m->mod = m->bell = 1.f; m->v = v;
-    m->inc = hz(60 + k - (k > 6 ? 12 : 0) + SCALE[d % 5] + 12 * (d / 5) + 12 * pv.oct) / SR;
+    m->inc = hz(60 + k - (k > 6 ? 12 : 0) + SCALE[s.g->scale][d % 5] + 12 * (d / 5) + 12 * pv.oct) / SR;
     m->pan = .3f + .1f * (float)((d * 7) % 5);
     pv.pk[L_MEL] = 1; pv.lit = (uint8_t)d;
 }
@@ -350,14 +384,16 @@ void pd_render(float *lr, uint32_t N)
     float dust, mist, sd, cut, fb, ds, rs, mlp, klp, d1, d2, sw, kE, kP1, kP2, kC, mE, mM, mB, wE, wM, cE, cB, dE, crk, g, dm, sr1 = 1.f / SR, qn, iq;
     uint32_t n;
     int i;
+    const float *T;
     while (rr != rw) { uint32_t r = rr & 63u; command(ring[r].t, ring[r].a, ring[r].b); rr++; }
     dust = pv.par[P_DUST] * .01f; mist = pv.par[P_MIST] * .01f; sw = pv.par[P_SWING] * .02f;
     s.sd = sd = SR * 15.f / (float)pv.par[P_BPM];
-    cut = 2600.f * fm_powf(.17f, mist + 1e-6f); fb = pv.echo ? .86f : .34f + .28f * mist; ds = pv.echo ? 1.f : .22f + .25f * mist; rs = .12f + .4f * mist;
+    T = TONE[s.g->tone];
+    cut = 2600.f * s.g->cut * fm_powf(.17f, mist + 1e-6f); fb = pv.echo ? .86f : .34f + .28f * mist; ds = pv.echo ? 1.f : .22f + .25f * mist; rs = .12f + .4f * mist;
     mlp = 1.f - fm_expf(-6.2831853f * 17000.f * fm_powf(.3f, mist * .6f + dust * .5f + 1e-6f) / SR);
     klp = 1.f - fm_expf(-6.2831853f * 5000.f * fm_powf(.05f, mist + 1e-6f) / SR);
     d1 = 1.f - fm_expf(-6.2831853f * 2300.f / (SR * .5f)); d2 = 1.f - fm_expf(-6.2831853f * 260.f / (SR * .5f));
-    kE = dec(.16f); kP1 = dec(.016f); kP2 = dec(.07f); kC = dec(.003f); mE = dec(1.1f); mM = dec(.35f); mB = dec(.06f);
+    kE = dec(.16f); kP1 = dec(.016f); kP2 = dec(.07f); kC = dec(.003f); mE = dec(T[5]); mM = dec(T[1]); mB = dec(T[4]);
     wE = dec(.022f); wM = dec(.01f); cE = dec(.055f); cB = dec(.003f); dE = dec(.13f);
     crk = (3.f + 42.f * dust * dust) / SR; g = .8f + .13f * mist; dm = .45f - .22f * mist;
     qn = 2048.f * fm_powf(.06f, dust + 1e-6f); iq = 1.f / qn;
@@ -404,11 +440,11 @@ void pd_render(float *lr, uint32_t N)
             mel_t *m = &s.m[i];
             if (m->env > 1e-3f) {
                 float in = m->inc * wow, q;
-                m->env *= mE; m->mod *= mM; m->bell *= mB; m->att += 220.f * sr1;
-                m->p += in; if (m->p > 1.f) m->p -= 1.f; m->q += in * 3.003f; if (m->q > 1.f) m->q -= 1.f;
-                q = .143239f * m->v * m->mod * sn(m->p);
-                if (m->bell > 1e-3f) q += .044563f * m->v * m->bell * sn(m->q);
-                q = sn(m->p + q + 1.f) * m->env * MINF(1.f, m->att) * m->v * .285f;
+                m->env *= mE; m->mod *= mM; m->bell *= mB; m->att += T[7] * sr1;
+                m->p += in; if (m->p > 1.f) m->p -= 1.f; m->q += in * T[3]; if (m->q > 1.f) m->q -= 1.f;
+                q = T[0] * m->v * m->mod * sn(m->p);
+                if (m->bell > 1e-3f) q += T[2] * m->v * m->bell * sn(m->q);
+                q = sn(m->p + q + 1.f) * m->env * MINF(1.f, m->att) * m->v * T[6];
                 ml += q * (1.f - m->pan); mr += q * m->pan;
             }
         }
