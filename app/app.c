@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Puda on the FM-1: the instrument (core/, no hardware in it) wired to fm1-base's screen, panel, sound and flash.
+ * Part of the unity build, after the platform: gfx.c is in scope. */
+#include "core/puda.h"
+
+/* the core's panel names are in plat.h's order */
+typedef char same_buttons[(int)K_NB == (int)NB && (int)K_PLAY == (int)B_PLAY && (int)K_OCTUP == (int)B_OCTUP ? 1 : -1];
+typedef char same_encoders[(int)E_N == (int)NE && (int)E_K4 == (int)EN_K4 ? 1 : -1];
+typedef char store_fits[sizeof(pd_store_t) <= 3900u ? 1 : -1];   /* one 4 KiB sector with its header */
+
+void app_init(void)
+{
+    if (plat_store_load(OBJ_SETTINGS, &pd_store, sizeof pd_store) != (int)sizeof pd_store)
+        memset(&pd_store, 0, sizeof pd_store);
+    pd_init(&pd_store);
+    pu_init();
+}
+
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
+    static float buf[2u * APP_BLOCK];
+    static float gain;                       /* glides to MASTER, so turning it does not click */
+    float want = (float)master_q12 * (8300000.0f / 4096.0f);
+    uint32_t i, pkt;
+    int port;
+    while (plat_midi_in(&pkt, &port))        /* nothing listens to MIDI yet: the queue is kept empty */
+        ;
+    while (n) {
+        uint32_t m = n < APP_BLOCK ? n : APP_BLOCK;
+        pd_render(buf, m);
+        for (i = 0; i < m; i++) {
+            gain += (want - gain) * 0.004f;
+            lr[2u * i] = (int32_t)(buf[2u * i] * gain);
+            lr[2u * i + 1u] = (int32_t)(buf[2u * i + 1u] * gain);
+        }
+        lr += 2u * m;
+        n -= m;
+    }
+}
+void app_panic(void) { pd_hush(); }
+void app_say(const char *a, const char *b) { pu_say(a && *a ? a : b ? b : ""); }
+
+static struct { uint32_t keys, buttons; } held;
+static void input(void)
+{
+    uint32_t keys = plat_keys(), btn = plat_buttons(), ms = plat_ms(), i;
+    for (i = 0; i < NB; i++)
+        if ((btn ^ held.buttons) & 1u << i)
+            pu_button((int)i, (int)(btn >> i & 1u), ms);
+    for (i = 0; i < NKEYS; i++)
+        if (keys & ~held.keys & 1u << i)
+            pu_key((int)i);
+    for (i = 0; i < NE; i++)
+        pu_enc((int)i, (int)plat_enc((int)i), ms);
+    held.keys = keys;
+    held.buttons = btn;
+    pu_tick(ms);
+    if (pu_want_save())
+        pu_saved(plat_store_save(OBJ_SETTINGS, &pd_store, sizeof pd_store) == 0);
+    plat_glow(1);
+    plat_leds(btn | pu_lit_buttons(), keys | pu_lit_keys());
+}
+void app_input_only(void) { input(); }
+
+static void draw(int all)
+{
+    cv_begin(240, PU_HEAD, C_BLACK);
+    if (pu_head(cv_px, all)) cv_blit(0, 0);
+    cv_begin(240, PU_FOOT, C_BLACK);
+    if (pu_foot(cv_px, all)) cv_blit(0, PU_HEAD + PU_SCENE);
+    cv_begin(240, PU_SCENE, C_BLACK);
+    pu_scene(cv_px);
+    cv_blit(0, PU_HEAD);
+}
+void app_ui_init(void) { draw(1); }
+void app_frame(void) { input(); draw(0); }
+
+#ifdef PLAT_HOST
+int app_expect(const char *what, int *got)   /* the simulator's checks */
+{
+    if (!strcmp(what, "sel")) *got = pu_sel();
+    else if (!strcmp(what, "playing")) *got = pv.on;
+    else if (!strcmp(what, "bpm")) *got = pv.par[P_BPM];
+    else if (!strcmp(what, "mist")) *got = pv.par[P_MIST];
+    else if (!strcmp(what, "mutes")) *got = pv.mute[0] | pv.mute[1] << 1 | pv.mute[2] << 2 | pv.mute[3] << 3 | pv.mute[4] << 4 | pv.mute[5] << 5;
+    else if (!strcmp(what, "rec")) *got = pv.rec;
+    else if (!strcmp(what, "bar")) *got = (int)pv.bar;
+    else if (!strcmp(what, "echo")) *got = pv.echo;
+    else if (!strcmp(what, "brk")) *got = pv.brk;
+    else if (!strcmp(what, "slots")) *got = pd_store.n;
+    else if (!strcmp(what, "notes")) { int i; for (*got = i = 0; i < 64; i++) *got += pv.pat.mel[i][1] != 0; }
+    else return 0;
+    return 1;
+}
+#endif

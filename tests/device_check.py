@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+"""The built package in the FM-1 emulator (fm1-live): does every song sound, does the chip keep up (and how far from its
+limit), is a saved song there after a power cycle.
+  device_check.py PACKAGE.fwsc FM1_LIVE"""
+import array, json, math, os, re, subprocess, sys, tempfile
+pkg, live = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+fails = 0
+def check(ok, what):
+    global fails
+    fails += not ok
+    print(("  ok    " if ok else "  FAIL  ") + what, flush=True)
+
+def turn(t, n):                          # PRESET by n clicks, a few at a time: a big jump at once loses some in the emulator
+    out = []
+    while n:
+        d = max(-4, min(4, n))
+        out.append(f"{t}:e6:{d:+d}")
+        n, t = n - d, t + 60
+    return ",".join(out) or f"{t}:e6:+0"
+def bench(keys, ms, chip="p25q80", mhz=360, flash=None):
+    with tempfile.TemporaryDirectory() as d:
+        env = dict(os.environ, FM1_BENCH_KEYS=keys, FM1_BENCH_JSON=d + "/j", FM1_BENCH_WAV=d + "/w")
+        r = subprocess.run([live, "--fwsc", pkg, "--flash-chip", chip, "--mhz", str(mhz), *(["--flash", flash] if flash else []),
+                            "--bench", str(ms)], env=env, cwd=d, capture_output=True, text=True, timeout=900)
+        if r.returncode or not os.path.exists(d + "/j"):
+            print((r.stdout + r.stderr)[-1500:])
+            return None
+        a = array.array("h", open(d + "/w", "rb").read())
+        return json.load(open(d + "/j")) | {"pcm": a}
+
+def late(a, half=256):                   # audio halves played a second time: the render had not refilled them
+    fr = memoryview(a.tobytes()).cast("i")                # stereo frames
+    n, run, i = 0, 0, 2 * half
+    while i < len(fr):
+        run = run + 1 if fr[i] == fr[i - 2 * half] else 0
+        if run == half:
+            b = a[2 * (i - half + 1):2 * (i + 1)]
+            n += max(b) - min(b) > 8                      # silence repeats itself honestly
+            run = 0
+        i += 1
+    return n
+
+def level(a, t0):                        # peak and rms from t0 s on, of 1.0
+    b = a[int(t0 * 88200):]
+    return max(map(abs, b), default=0) / 32768, math.sqrt(sum(x * x for x in b) / max(1, len(b))) / 32768
+
+
+def screen(keys, ms, chip="p25q80", flash=None, keep=None):     # the LCD: rows of RGB bytes
+    with tempfile.TemporaryDirectory() as d:
+        os.mkdir(d + "/work")
+        r = subprocess.run([live, "--fwsc", pkg, "--flash-chip", chip, "--mhz", "360", *(["--flash", flash] if flash else []),
+                            "--lcd-only", "--shot", str(ms)], env=dict(os.environ, FM1_BENCH_KEYS=keys), cwd=d,
+                           capture_output=True, text=True, timeout=900)
+        if not os.path.exists(d + "/work/lcd.ppm"):
+            print((r.stdout + r.stderr)[-1500:])
+            return []
+        raw = open(d + "/work/lcd.ppm", "rb").read()
+    if keep:
+        os.makedirs(os.path.dirname(keep), exist_ok=True)
+        open(keep, "wb").write(raw)
+    m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", raw)
+    w, px = int(m[1]), raw[m.end():]
+    return [px[3 * w * y:3 * w * (y + 1)] for y in range(int(m[2]))]
+title = lambda s: b"".join(r[:3 * 110] for r in s[:22])      # the song's name
+
+SONGS = 6
+print("== every song plays, at the FM-1's 360 MHz")
+for i in range(SONGS):
+    r = bench(f"300:pot:1023,{turn(700, i)},1500:PLAY,1600:PLAY^", 34000)
+    if not r:
+        check(False, f"song {i + 1}")
+        continue
+    p, q = level(r["pcm"], 12)
+    l, sec = late(r["pcm"]), len(r["pcm"]) / 88200
+    check(l == 0 and q > 0.02 and p < 1 and sec > 30, f"song {i + 1}: peak {p:.2f}, rms {q:.3f}, {l} audio blocks late, {sec:.1f} s of sound")
+print("== the busiest: 150 BPM, all dust and fog, the echo held, chords on the keys, on a slower and slower chip")
+limit = None
+busy = "300:pot:1023," + ",".join(f"{700 + 40 * i}:e{e}:+20" for i, e in enumerate([0, 0, 3, 3, 3, 5, 5, 5])) + ",1500:PLAY,1600:PLAY^,9000:ARP," + ",".join(f"{10000 + 150 * i}:n{(i * 7) % 27},{10070 + 150 * i}:n{(i * 7) % 27}^" for i in range(40))
+for mhz in (360, 300, 240, 192, 160, 120, 96, 72, 48):
+    r = bench(busy, 17000, mhz=mhz)
+    l = late(r["pcm"]) if r else -1
+    print(f"        {mhz} MHz: {l} audio blocks late, {len(r['pcm']) / 88200 if r else 0:.1f} s of sound", flush=True)
+    if l == 0:
+        limit = mhz
+    else:
+        break
+check(limit is not None and 48 < limit <= 300, f"it keeps up down to {limit} MHz; the FM-1 runs at 360 (and a chip too slow is noticed)")
+factory = title(screen("100:pot:1023", 1500, keep="app/build/screens/start.ppm"))
+for chip in ("p25q80", "uc25hq80"):
+    print(f"== saved, switched off and on: {chip}")
+    with tempfile.TemporaryDirectory() as d:
+        f = d + "/flash.bin"
+        keys = "700:e5:+9,1000:FX,1100:FX^,1500:SAVE,1600:SAVE^"
+        a = title(screen(keys, 3200, chip))
+        check(bool(a) and a != factory, "SAVE makes a song of one's own")
+        r = bench(keys, 3500, chip, flash=f)
+        b = title(screen("100:pot:1023", 2500, chip, f, f"app/build/screens/saved-{chip}.ppm"))
+        check(bool(r) and b == a, "after the power cycle it is there")
+s = screen("300:pot:1023,1500:PLAY,1600:PLAY^", 12000, keep="app/build/screens/playing.ppm")
+check(len(s) == 240, "the screen while it plays")
+print(f"{fails} FAILED" if fails else "ALL PASS")
+sys.exit(fails != 0)

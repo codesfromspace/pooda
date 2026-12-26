@@ -1,0 +1,69 @@
+# Puda in fm1-base's simulator: base/tools/build.py app --host, then app/build/host/puda_host tests/fm1.txt app/build/host
+wait 900
+expect sel 0
+shot start.png
+tap PLAY
+wait 100
+expect playing 1
+wav pudasnih.wav
+wait 22000
+wavstop
+expect peak_db_min -20
+expect bar >9
+shot hraje.png
+turn K3 10
+wait 60
+expect mist 60
+shot mlha.png
+tap FX
+wait 60
+expect mutes 1
+press ARP
+wait 60
+expect echo 1
+release ARP
+wait 60
+expect echo 0
+press SEQ
+wait 60
+expect brk 1
+release SEQ
+wait 60
+expect brk 0
+# the melody: emptied with a long REC, played on the keys, kept
+press REC
+wait 1000
+release REC
+wait 60
+expect notes 0
+expect rec 0
+tap REC
+wait 60
+expect rec 1
+tapkey 7
+wait 400
+tapkey 11
+wait 300
+expect notes 2
+shot nahrava.png
+tap REC
+wait 60
+expect rec 0
+tap SAVE
+wait 400
+expect slots 1
+expect sel 6
+expect store_writes 1
+shot ulozeno.png
+reboot
+wait 900
+expect sel 6
+expect mist 60
+expect mutes 1
+expect notes 2
+turn PRESET -4
+wait 60
+expect sel 2
+expect mutes 0
+wait 1500
+shot skrin.png

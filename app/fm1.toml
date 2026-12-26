@@ -1,0 +1,12 @@
+name = "PUDA"
+id_prefix = "FM-1_7396"
+usb_manufacturer = "Puda"
+usb_product = "Puda FM-1"
+o2 = ["core/sound.c", "core/panel.c"]
+o2_cflags = ["-DPD_FM1"]
+words = "words.tsv"
+ble = false
+tagline = "a dusty house machine that plays by itself"
+repo = "https://github.com/codesfromspace/pooda"
+licence = "MPL-2.0"
+credits = "Built on fm1-base and felucca-bsp. Font: Barlow, SIL OFL 1.1."
