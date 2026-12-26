@@ -4,7 +4,6 @@
 #include "puda.h"
 #include "pd_font.h"
 #include "fastmath.h"
-#include <string.h>
 #if defined(PD_FM1) && !defined(PLAT_HOST)
 #define POOL __attribute__((section(".pool")))
 #else
@@ -18,11 +17,11 @@ static struct {
     int sel, want_save, snapping;
     uint32_t ms, msg_until, rec_at, lit_until, frame_ms;
     uint8_t rec_down, rec_done, lit;
-    char msg[40], title[16];
+    char msg[40], title[24];
     float glow[NL], lamp[3];
     mote_t m[70];
     uint32_t rng;
-    char head[64]; uint8_t foot[4];
+    char head[64]; int head_sel; uint8_t foot[4];
 } u;
 static uint8_t scene[PU_SCENE][W] POOL;      /* what is where: a material, or how much light falls there */
 enum { M_DARK, M_BEAM, M_FRAME, M_PANE, M_PANE2, M_GAP, M_FLOOR = 8, M_WALL = 72, M_END = 136 };
@@ -30,6 +29,10 @@ enum { M_DARK, M_BEAM, M_FRAME, M_PANE, M_PANE2, M_GAP, M_FLOOR = 8, M_WALL = 72
 static float r01(void) { u.rng = u.rng * 1664525u + 1013904223u; return (float)(u.rng >> 8) * (1.f / 16777216.f); }
 static float mn(float a, float b) { return a < b ? a : b; }
 static float mx(float a, float b) { return a > b ? a : b; }
+
+/* text of at most n - 1 bytes; whole UTF-8 characters are the caller's care */
+static void copy(char *d, const char *q, int n) { while (--n > 0 && *q) *d++ = *q++; *d = 0; }
+static int same(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
 
 /* --------------------------------------------------------------- pixels --- */
 static uint16_t pack(int r, int g, int b) { uint32_t c = (uint32_t)(r >> 3) << 11 | (uint32_t)(g >> 2) << 5 | (uint32_t)(b >> 3); return (uint16_t)(c >> 8 | c << 8); }
@@ -112,8 +115,8 @@ static void build_scene(void)
 }
 
 /* ---------------------------------------------------------------- panel --- */
-void pu_say(const char *a) { size_t n = strlen(a); if (n >= sizeof u.msg) n = sizeof u.msg - 1; memcpy(u.msg, a, n); u.msg[n] = 0; u.title[0] = 0; u.msg_until = u.ms + 1300; }
-static void show(const char *t, const char *v) { pu_say(v); strncpy(u.title, t, sizeof u.title - 1); u.msg_until = u.ms + 1100; }
+void pu_say(const char *a) { copy(u.msg, a, (int)sizeof u.msg); u.title[0] = 0; u.msg_until = u.ms + 1300; }
+static void show(const char *t, const char *v) { pu_say(v); copy(u.title, t, (int)sizeof u.title); u.msg_until = u.ms + 1100; }
 static const char *name(int i) { static char b[8]; if (i < PD_NSONG) return pd_song_name[i]; memcpy(b, "Moje ", 5); num(b + 5, i - PD_NSONG + 1); return b; }
 void pu_init(void)
 {
@@ -209,9 +212,8 @@ int pu_head(uint16_t *px, int all)
     if (pv.rec) { memcpy(p, "REC  ", 5); p += 5; }
     if (pv.on) { p = num(p, (int)pv.bar + 1); memcpy(p, " · ", 4); p += 4; }
     p = num(p, pv.par[P_BPM]);
-    p[1] = (char)('A' + u.sel); p[2] = 0;
-    if (!all && !strcmp(b, u.head) && b[strlen(b) + 1] == u.head[sizeof u.head - 1]) return 0;
-    strcpy(u.head, b); u.head[sizeof u.head - 1] = p[1];
+    if (!all && u.head_sel == u.sel && same(b, u.head)) return 0;
+    copy(u.head, b, (int)sizeof u.head); u.head_sel = u.sel;
     for (i = 0; i < W * PU_HEAD; i++) px[i] = pack(BACK[0], BACK[1], BACK[2]);
     text(px, PU_HEAD, &F_head, 7, 16, n, INK, -1);
     text(px, PU_HEAD, &F_head, 233, 16, b + 2, pv.rec ? HOT : lamp, 1);

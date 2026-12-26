@@ -3,7 +3,6 @@
  * After the browser prototype (tests/prototype/engine.js), which is the reference for the tests. */
 #include "puda.h"
 #include "fastmath.h"
-#include <string.h>
 #if defined(PD_FM1) && !defined(PLAT_HOST)
 #define POOL __attribute__((section(".pool")))
 #else
