@@ -629,7 +629,10 @@ static void chord(group_t *G, int wave, float spread, int soft, float cut, float
                     y = (y - z) * .7f;
                 }
             }
-            else if (wave == 2) y = .8f * sn(p) + .5f * sn(2.f * p) + .3f * sn(3.f * p) + .18f * sn(4.f * p);
+            else if (wave == 2) {            /* four drawbars out of one sine and cosine */
+                float s1 = sn(p), s2 = 2.f * s1 * sn(p + .25f), q = s1 * s1;
+                y = .8f * s1 + .5f * s2 + .3f * s1 * (3.f - 4.f * q) + .36f * s2 * (1.f - 2.f * q);
+            }
             else if (wave == 3) y = 1.2f * sn(p + 1.f + (.06f + .22f * G->fe) * sn(3.f * p));
             else y = 1.5f * (p < .5f ? 4.f * p - 1.f : 3.f - 4.f * p) + noise() * .35f;
             x += y;

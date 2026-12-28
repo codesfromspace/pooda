@@ -91,7 +91,7 @@ for chip in ("p25q80", "uc25hq80"):
     print(f"== saved, switched off and on: {chip}")
     with tempfile.TemporaryDirectory() as d:
         f = d + "/flash.bin"
-        keys = "700:e5:+9,1000:FX,1100:FX^,1500:SAVE,1600:SAVE^"
+        keys = "700:e5:+9,1000:FX,1100:FX^,1200:HOME,1300:HOME^,1500:SAVE,1600:SAVE^"
         a = title(screen(keys, 3200, chip))
         check(bool(a) and a != factory, "SAVE makes a song of one's own")
         r = bench(keys, 3500, chip, flash=f)
