@@ -2,7 +2,11 @@
 
 Zaprášený, houpavý house pro kapesní syntezátor M-VAVE FM-1. Hraje sám, pomalu si zapomíná a dá se do něj sahat.
 
-**Stav: 0.4, zatím jen v emulátoru. Verze 0.1 běží na skutečném FM-1 (od 26. prosince 2026).**
+**Stav: 0.5, zatím jen v emulátoru. Verze 0.1 běží na skutečném FM-1 (od 26. prosince 2026).**
+
+## Mapa
+
+Podržený HOME ukáže na displeji celý přístroj a co teď který ovladač dělá. Čeho se přitom dotkneš, to vysvětlí a nic nezmění.
 
 ## Hlavní obrazovka
 
@@ -18,22 +22,22 @@ Tlačítko vrstvu otevře, další stisk ji ztlumí, HOME se vrátí. Bílé kl�
 | Filtr | Filtr (vlevo tlumí výšky, vpravo basy) | Rezonance | Zkreslení | Strana |
 | Pohyb (LFO) | Rychlost | Hloubka | Cíl | Tvar |
 | Prostor | Echo | Sál | Pumpa | Šance kroků |
-| Vzor | Posun | Výška nebo Důraz | Počet | Smyčka (délka v krocích) |
+| Vzor | Posun | Výška nebo Důraz | Kostka (jiný vzor) | Smyčka (délka v krocích) |
 
-Co upraví ruka, to stroj sám nemění, dokud mu to podržený HOME nevrátí.
+Co upraví ruka, to stroj sám nemění, dokud mu to Kostka na stránce Vzor nevrátí.
 
 ## Celek (HOME)
 
-Stránky Echo, Sál, Celek (pumpování, filtr, zkreslení), Akordy a Scény. U akordů bílé klávesy 1 až 8 vybírají, kolečka mění tón, typ, obrat a délku, ALGO počet a PRESET stupnici melodie. U scén bílé klávesy 1 až 8 přepínají od dalšího taktu, tlačítka vrstev tlumí a KNOB 4 zapíná řetěz.
+Stránky Autopilot (zapnout, paměť, kostka, houpání), Echo, Sál, Celek (pumpování, filtr, zkreslení), Akordy a Scény. U akordů bílé klávesy 1 až 8 vybírají, kolečka mění tón, typ, obrat a délku, ALGO počet a PRESET stupnici melodie. U scén bílé klávesy 1 až 8 přepínají od dalšího taktu, tlačítka vrstev tlumí a KNOB 4 zapíná řetěz.
 
 ## Kdykoli
 
 | Ovladač | Co dělá |
 | --- | --- |
-| SEQ | drž: zmizí kopák a basa, s otevřenou vrstvou sólo. Ťuknutí mimo vrstvu: autopilot vypnout a zapnout |
+| SEQ | drž: zmizí kopák a basa, s otevřenou vrstvou sólo. |
 | ARP | drž: otevřená vrstva (jinak akord) jde do echa |
 | REC | nahrává klávesy, dlouhý stisk vrstvu smaže |
-| HOME | drž: jiný vzor |
+| HOME | ťuknutí: Celek nebo zpět, drž: mapa |
 | SAVE | uloží jako Moje 1 až 6; na vlastní skladbě ji přepíše |
 
 MIDI zatím nepřijímá ani neposílá.

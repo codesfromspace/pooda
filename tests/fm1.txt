@@ -153,20 +153,51 @@ expect auto 1
 tap EDIT
 wait 200
 expect page 4
+press HOME
+wait 400
+shot mapa_vrstva.png
+turn ALGO 1
+wait 60
+expect type 0
+shot mapa_algo.png
+release HOME
+wait 60
+expect page 4
 turn ALGO 4
 wait 1300
 shot melodie.png
 tap HOME
 wait 60
 expect page -1
-# a tap of SEQ: the autopilot
+# a tap of SEQ is only a short breath
 tap SEQ
 wait 60
-expect auto 0
-# the whole: echo, chords, scenes
+expect auto 1
+# HOME held: the map. What is touched there is told of, not done, and letting go changes nothing
+press HOME
+wait 400
+shot mapa.png
+turn K1 9
+press ARP
+wait 60
+expect echo 0
+shot mapa_echo.png
+release HOME
+wait 60
+release ARP
+wait 60
+expect page -1
+expect echo 0
+# the whole: the autopilot, echo, chords, scenes
 tap HOME
 wait 60
 expect page 6
+turn K1 -1
+wait 60
+expect auto 0
+wait 1200
+shot autopilot.png
+turn SELECT 1
 turn K1 1
 wait 60
 expect etime 3
@@ -174,7 +205,7 @@ wait 1300
 shot echo.png
 turn SELECT 3
 wait 60
-expect bank 3
+expect bank 4
 turn K2 1
 wait 60
 turn K2 4

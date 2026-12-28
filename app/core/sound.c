@@ -536,7 +536,8 @@ static void command(int t, int a, int b)
     case C_STAB: s.live = PD_SR * 5; tune(&s.st); s.st.hold = (int)(SR * .06f); s.st.v = .8f; s.st.fe = .3f + (float)a * .14f; pv.pk[L_CHORD] = 1; keep(L_CHORD, a); break;
     case C_KNOB:
         i = b & 31; b = (b >> 5) - 128;
-        if (i == LK_TURN || i == LK_SHIFT || i == LK_MORE) layer(i == LK_TURN ? C_TURN : i == LK_SHIFT ? C_SHIFT : C_MORE, a, lim(b, -8, 8));
+        if (i == LK_DICE) { if (a != L_DUST) { again(s.nz, 1u << a); pv.x.mine &= (uint8_t)~(1u << a); pv.here[a] = 1; } }
+        else if (i == LK_TURN || i == LK_SHIFT) layer(i == LK_TURN ? C_TURN : C_SHIFT, a, lim(b, -8, 8));
         else if (i < NLK) pv.x.lp[a][i] = (uint8_t)lim(pv.x.lp[a][i] + b, i == LK_LEN, pd_max(a, i));
         break;
     case C_TYPE: pv.x.type[a] = (uint8_t)lim(pv.x.type[a] + b, 0, pd_types(a) - 1); break;

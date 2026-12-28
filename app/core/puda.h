@@ -26,7 +26,7 @@ typedef struct {
     uint32_t seed;
 } pd_slot_t;
 /* a layer's twenty knobs, five pages of four */
-enum { LK_SND, LK_LEVEL = 3, LK_FILT, LK_RES, LK_DRIVE, LK_PAN, LK_RATE, LK_DEPTH, LK_DEST, LK_SHAPE, LK_ECHO, LK_REV, LK_PUMP, LK_CHANCE, LK_TURN, LK_SHIFT, LK_MORE, LK_LEN, NLK };
+enum { LK_SND, LK_LEVEL = 3, LK_FILT, LK_RES, LK_DRIVE, LK_PAN, LK_RATE, LK_DEPTH, LK_DEST, LK_SHAPE, LK_ECHO, LK_REV, LK_PUMP, LK_CHANCE, LK_TURN, LK_SHIFT, LK_DICE, LK_LEN, NLK };
 enum { FX_ETIME, FX_EFB, FX_ETONE, FX_ELEVEL, FX_RSIZE, FX_RTONE, FX_RLEVEL, FX_RWIDTH, FX_PUMP, FX_PTIME, FX_FILT, FX_DRIVE, NFX };
 enum { CH_ROOT, CH_TYPE, CH_INV, CH_LEN };   /* CH_TYPE 255: as the song wrote it, CH_INV then says which of its chords */
 enum { SC_MUTE, SC_MIST, SC_FILT, SC_LEN };  /* SC_LEN: 1, 2, 4 .. 32 bars; bit 7: this scene is in use */
