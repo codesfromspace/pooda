@@ -166,6 +166,7 @@ static const char *chord_name(int slot)
     app(app(b, NN[(c[0] + pv.par[P_KEY] + 24) % 12]), CT[t]); return b;
 }
 static int bars(int l) { return l == L_MEL ? 4 : 2; }
+static void filt(char *b, int v) { if (v == 50) app(b, "Otevřený"); else num(app(b, v < 50 ? "Výšky -" : "Basy -"), v < 50 ? 100 - 2 * v : 2 * v - 100); }
 /* knob k, 0..3, of the open page: its value, its range and the value in words. mid: 1 when the middle is as written */
 static int value(int k, int *lo, int *hi, int *mid, char *b)
 {
@@ -180,13 +181,13 @@ static int value(int k, int *lo, int *hi, int *mid, char *b)
         else if (i == LK_CHANCE) app(num(b, v), " %");
         else if (i == LK_LEN) { *lo = 1; *hi = pd_max(l, i); app(num(b, v), v == 1 ? " krok" : v < 5 ? " kroky" : " kroků"); }
         else if (i >= LK_TURN) { *mid = 1; v = 50; app(b, "+/-"); }
-        else if (i == LK_FILT) app(b, v == 50 ? "Otevřený" : v < 50 ? "Tlumí výšky" : "Tlumí basy");
-        else if (i == LK_PAN && v == 50) app(b, "Střed");
+        else if (i == LK_FILT) filt(b, v);
+        else if (i == LK_PAN) { if (v == 50) app(b, "Střed"); else num(app(b, v < 50 ? "Vlevo " : "Vpravo "), v < 50 ? 100 - 2 * v : 2 * v - 100); }
     } else if (u.open == PG_ALL && bk < B_CHORDS) {
         static const uint8_t F[3][4] = {{FX_ETIME, FX_EFB, FX_ETONE, FX_ELEVEL}, {FX_RSIZE, FX_RTONE, FX_RLEVEL, FX_RWIDTH}, {FX_PUMP, FX_PTIME, FX_FILT, FX_DRIVE}};
         i = F[bk][k]; v = pv.x.fx[i]; *mid = i != FX_ETIME && i != FX_DRIVE;
         if (i == FX_ETIME) { *hi = 6; app(b, ET[v]); }
-        if (i == FX_FILT) app(b, v == 50 ? "Otevřený" : v < 50 ? "Tlumí výšky" : "Tlumí basy");
+        if (i == FX_FILT) filt(b, v);
     } else if (all(B_CHORDS)) {
         const volatile uint8_t *q = pv.x.ch[u.slot]; int8_t c[5]; int t = pd_chord(u.slot, c);
         if (k == 0) { v = (c[0] + 24) % 12; *hi = 11; app(b, NN[(v + pv.par[P_KEY]) % 12]); }
@@ -196,7 +197,7 @@ static int value(int k, int *lo, int *hi, int *mid, char *b)
     } else if (all(B_SCENES)) {
         if (k == 0) { v = pv.x.sc[pv.x.cur & 7][SC_LEN] & 7; *hi = 5; barsof(b, 1 << v); }
         else if (k == 1) v = pv.par[P_MIST];
-        else if (k == 2) { v = pv.x.fx[FX_FILT]; *mid = 1; app(b, v == 50 ? "Otevřený" : v < 50 ? "Tlumí výšky" : "Tlumí basy"); }
+        else if (k == 2) { v = pv.x.fx[FX_FILT]; *mid = 1; filt(b, v); }
         else { v = pv.x.chain; *hi = 1; app(b, v ? "Zapnutý" : "Vypnutý"); }
     } else {
         v = pv.par[PM[k]];
