@@ -72,3 +72,97 @@ wait 60
 expect sel 19
 wait 1500
 shot vltava.png
+# --- 0.3: a layer in hand
+turn PRESET -30
+wait 60
+expect sel 0
+expect playing 1
+wait 9000
+# a tap still mutes
+tap FX
+wait 60
+expect mutes 1
+expect page -1
+tap FX
+wait 60
+expect mutes 0
+# held: the panel is the kick's; the knob is its pitch, the white keys its steps
+press FX
+wait 400
+expect page 0
+turn K1 -5
+wait 60
+expect kickpitch 40
+release FX
+wait 60
+expect page -1
+expect mutes 0
+expect mist 50
+# held with nothing done: it stays; empty it, two steps in both bars
+press FX
+wait 500
+release FX
+wait 60
+expect page 0
+shot kopak.png
+press REC
+wait 1000
+release REC
+wait 60
+expect kicks 0
+expect mine 1
+tapkey 0
+wait 60
+tapkey 14
+wait 60
+expect kicks 4
+tap OCT+
+wait 60
+tapkey 26
+wait 60
+expect kicks 5
+wait 1500
+shot kroky.png
+press ARP
+wait 60
+expect echolayer 0
+release ARP
+press SEQ
+wait 60
+expect solo 1
+release SEQ
+wait 60
+expect solo 0
+# to the melody with a tap, and out of it with another
+tap EDIT
+wait 1300
+expect page 4
+shot melodie.png
+tap ENV
+wait 1300
+expect page 2
+shot basa.png
+tap SEL
+wait 60
+expect page 1
+turn K3 6
+wait 60
+shot tikani.png
+tap GLO
+wait 1500
+expect page 5
+tapkey 9
+wait 40
+shot prach.png
+tap GLO
+wait 60
+expect page -1
+expect mutes 0
+tap SAVE
+wait 400
+expect slots 2
+reboot
+wait 900
+expect kickpitch 40
+expect kicks 5
+expect mine 1

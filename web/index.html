@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8">
+<title>Půda pro FM-1</title>
+<meta name="claude:search" content="Hratelný prototyp firmwaru Půda pro kapesní syntezátor M-VAVE FM-1. Zaprášený, houpavý deep house, který se sám pomalu proměňuje: kopák, tikání, basa, akordy, melodie a praskání desky. Podržením tlačítka vrstvy se bílé klávesy změní v šestnáct kroků, černé ve zvuky a kolečka v barvu té vrstvy. Na displeji nakresleného přístroje je podkrovní okno. Generativní groovebox, dub techno, lo-fi house, browser synth.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#cba79a,#3b2a2d);--ink:light-dark(#24171a,#f0dfd6);--soft:light-dark(#4b3236,#cdb2a9);--body:#2a1f24;--edge:#46353b;--key:#eaddd4;--lamp:#f3dc93}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:auto;padding:clamp(16px,3vw,36px) max(16px,3vw)}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;font-weight:600}h2{font-size:24px;line-height:1.15;margin:0 0 12px;font-weight:600}
+p{margin:0;max-width:62ch}:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;margin-bottom:18px}header p{flex:1 1 300px}
+#fm{background:var(--body);border-radius:22px;padding:clamp(12px,2.2vw,24px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px 22px;box-shadow:0 14px 0 -4px light-dark(#a88376,#291c1f),inset 0 2px 0 var(--edge);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#lcd{width:100%;aspect-ratio:1;display:block;border-radius:8px;background:#120c0f;image-rendering:pixelated;align-self:center}
+#pan{display:grid;gap:12px;align-content:space-between}
+.kn{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.k{color:#e6d5cb;text-align:center;font-size:13px;line-height:1.25;cursor:ns-resize;touch-action:none;border-radius:10px;padding:4px 0}
+.k i{display:block;width:min(52px,82%);aspect-ratio:1;margin:0 auto 5px;border-radius:50%;background:#54414a;box-shadow:inset 0 0 0 4px #46353c,0 0 0 3px #170f12;position:relative;transform:rotate(var(--r,0deg))}
+.k i::after{content:"";position:absolute;left:calc(50% - 2px);top:5px;width:4px;height:32%;border-radius:2px;background:var(--key)}
+.bt{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.bt.s{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bt button{font:500 13px/1.15 inherit;font-family:inherit;min-height:46px;padding:4px 2px;border:0;border-radius:8px;background:#46353c;color:#f0e1d8;box-shadow:0 3px 0 #170f12;cursor:pointer;touch-action:manipulation}
+.bt button small{display:block;font-size:13px;color:#b89fa0}
+.bt button.lit{background:var(--lamp);color:#24171a}.bt button.lit small{color:#5d4a2e}
+.bt button:active,.bt button.dn{transform:translateY(2px);box-shadow:0 1px 0 #170f12}
+#kb{grid-column:1/-1;position:relative;height:clamp(92px,15vw,150px);display:flex;gap:3px;touch-action:none}
+#kb button{border:0;padding:0;cursor:pointer;touch-action:none}
+#kb .w{flex:1;background:var(--key);border-radius:0 0 6px 6px;box-shadow:inset 0 -6px 0 #c9b5aa}
+#kb .b{position:absolute;top:0;height:58%;width:4%;background:#120c0f;border-radius:0 0 5px 5px;box-shadow:inset 0 -5px 0 #3b2d34}
+#kb .lit{background:var(--lamp)}#kb .dn{filter:brightness(.8)}#kb .b.dn{filter:brightness(1.8)}
+@media(max-width:640px){#fm{grid-template-columns:minmax(0,1fr);border-radius:16px}#lcd{width:min(100%,46vh);min-width:230px;margin:auto}.bt button{font-size:13px}#kb{height:104px;gap:2px}.k i{width:46px}.bt.m{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<header><h1>Půda</h1><p>Zaprášený house, který hraje sám a pomalu si zapomíná. Podrž tlačítko vrstvy a celý přístroj patří jen jí. Tady běží přímo firmware pro FM-1.</p></header>
+<section id="fm" aria-label="Přístroj FM-1">
+<canvas id="lcd" width="240" height="240" role="img" aria-label="Displej: podkrovní okno a šest vrstev kroků"></canvas>
+<div id="pan"><div class="kn" id="k1"></div><div class="kn" id="k2"></div><div class="bt m" id="mu"></div><div class="bt s" id="sy"></div></div>
+<div id="kb"></div></section>
+<style>
+#say{min-height:28px;margin:20px 0 0;font-weight:500}
+#how{margin-top:clamp(28px,5vw,52px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:28px 40px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px}dt{font-weight:600}dd{margin:0;color:var(--soft)}
+#how p{color:var(--soft);margin-bottom:10px}
+</style>
+<p id="say" role="status">Zkus to: pusť PLAY, podrž Kopák, dokud se nerozsvítí displej, a pusť ho. Bílé klávesy jsou teď jeho kroky.</p>
+<section id="how">
+<div><h2>Vrstva v ruce</h2><p>Krátké ťuknutí na vrstvu ji ztlumí. Když tlačítko podržíš, ovládáš jen ji. Když ho po podržení pustíš, vrstva zůstane otevřená, dokud na tlačítko neťukneš znovu.</p><dl><dt>Bílé klávesy</dt><dd>šestnáct kroků taktu, zapnout a vypnout</dd><dt>Černé klávesy</dt><dd>zahrají zvuk a ten pak kladeš do kroků</dd><dt>KNOB 1 až 4</dt><dd>zvuk vrstvy, názvy jsou na displeji</dd><dt>SELECT</dt><dd>posune vzor dřív nebo později</dd><dt>ALGO</dt><dd>výš a níž, u bicích a akordů síla</dd><dt>PRESET</dt><dd>víc nebo míň not</dd><dt>OCT</dt><dd>psát do všech taktů, nebo jen do jednoho</dd><dt>HOME</dt><dd>vrátí vrstvu stroji s novým vzorem</dd></dl></div>
+<div><h2>Hraní naživo</h2><dl><dt>Echo</dt><dd>drž: utrhne akord do ozvěny, s otevřenou vrstvou právě ji</dd><dt>Nádech</dt><dd>drž: zmizí kopák a basa, s otevřenou vrstvou hraje jen ona</dd><dt>Nahrát</dt><dd>co zahraješ, zapíše se do vrstvy, dlouhý stisk ji smaže</dd></dl><h2 style="margin-top:22px">Bez vrstvy</h2><dl><dt>Bílé</dt><dd>melodie, vždycky v tónině</dd><dt>Černé</dt><dd>právě znějící akord</dd><dt>Kolečka</dt><dd>prach, houpání, mlha a paměť; nahoře tempo, tónina a skladba</dd></dl></div>
+<div><h2>Na počítači</h2><dl><dt>Mezerník</dt><dd>start a stop</dd><dt>1 až 6</dt><dd>vrstvy, dají se i držet</dd><dt>A až K</dt><dd>bílé klávesy 1 až 8</dd><dt>Y až čárka</dt><dd>bílé klávesy 9 až 16</dd><dt>E, W, R</dt><dd>echo, nádech, nahrát</dd></dl><p style="margin-top:14px">Co upravíš rukou, to stroj sám nemění. Uložené skladby zůstávají jen v tomhle prohlížeči.</p></div>
+</section></main>
+<script src="puda.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+let ctx,node,port,booting,v,q=[];
+// what was saved here, as the FM-1 keeps it
+const B64=a=>btoa(String.fromCharCode(...a)),U8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function saved(){
+  try{
+    const s=localStorage.getItem('puda.store');if(s)return U8(s);
+    const old=JSON.parse(localStorage.getItem('puda.mine')||'[]');if(!old.length)return null; // songs of the first prototype
+    const o=new Uint8Array(2428),d=new DataView(o.buffer),z=x=>x?Math.max(1,Math.min(255,Math.round(x*255))):0;o[0]=old.length;
+    old.slice(0,6).forEach((m,i)=>{let p=4+i*404;const P=m.pat;for(const k of['kick','hat','clap','wood','stab'])P[k].forEach(x=>o[p++]=z(x));P.bass.forEach(b=>{if(b){o[p]=b[0];o[p+1]=b[1];o[p+2]=z(b[2])}p+=3});P.mel.forEach(b=>{if(b){o[p]=b[0];o[p+1]=z(b[1])}p+=2});
+      for(const k of['bpm','key','dust','swing','mist','mem'])o[p++]=m.par[k];m.mute.forEach(x=>o[p++]=x?1:0);o[p++]=m.song;o[p]=m.oct&255;d.setInt32(4+i*404+400,m.seed|0,true)});
+    return o;
+  }catch(e){return null}
+}
+const store=saved();
+function got(n){v=n;if(n.store)try{localStorage.setItem('puda.store',B64(n.store))}catch(e){$('say').textContent='Prohlížeč ukládání nedovolil, skladba vydrží jen do zavření stránky.'}paint()}
+function send(...m){if(port)port(m);else{q.push(m);audio()}}
+async function audio(){
+  if(ctx){if(ctx.state!=='running')ctx.resume();return booting}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  ctx=new (window.AudioContext||webkitAudioContext)({latencyHint:'interactive'});ctx.resume();
+  // a silent media element keeps the sound on when an iPhone is switched to silent
+  const n=8000,w=new DataView(new ArrayBuffer(44+n)),S=(o,s)=>[...s].forEach((c,i)=>w.setUint8(o+i,c.charCodeAt(0)));
+  S(0,'RIFF');w.setUint32(4,36+n,true);S(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,8000,true);w.setUint32(28,8000,true);w.setUint16(32,1,true);w.setUint16(34,8,true);S(36,'data');w.setUint32(40,n,true);for(let i=0;i<n;i++)w.setUint8(44+i,128);
+  const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));a.loop=true;a.play().catch(()=>{});
+  return booting=(async()=>{
+    try{await ctx.audioWorklet.addModule('puda.js');node=new AudioWorkletNode(ctx,'puda',{outputChannelCount:[2],processorOptions:{store}});node.port.onmessage=e=>got(e.data);port=m=>node.port.postMessage(m)}
+    catch(e){node=ctx.createScriptProcessor(1024,0,2);let t=0;node.onaudioprocess=e=>{const o=e.outputBuffer,L=o.getChannelData(0),R=o.getChannelData(1);for(let i=0;i<1024;i+=128)box.sound(L.subarray(i,i+128),R.subarray(i,i+128));t+=1024;got(box.view(t/ctx.sampleRate*1000,true))};port=m=>box.msg(m)}
+    node.connect(ctx.destination);window.__node=node;window.__ctx=ctx;q.forEach(port);q=[];
+  })();
+}
+const box=new PudaBox(store);
+// encoders: a drag, the wheel or the arrows turn them by clicks
+const T=[['SELECT','Tempo','Posun'],['ALGO','Tónina','Výška, síla'],['PRESET','Skladba','Počet not'],['KNOB 1','Prach','1'],['KNOB 2','Houpání','2'],['KNOB 3','Mlha','3'],['KNOB 4','Paměť','4']];
+const LK=[['Ladění','Délka','Náraz','Síla'],['Barva','Délka','Hustota','Síla'],['Barva','Délka','Klouzání','Síla'],['Filtr','Délka','Echo','Síla'],['Barva','Délka','Echo','Síla'],['Praskání','Šum','Kolísání','Síla']];
+const EN=T.map((k,i)=>{
+  const d=document.createElement('div');d.className='k';d.id='kn'+i;d.tabIndex=0;d.setAttribute('role','spinbutton');d.innerHTML='<i></i><span></span>';$(i<3?'k1':'k2').append(d);
+  let y0,done,rot=0;const turn=n=>{if(!n)return;rot+=n*12;d.style.setProperty('--r',rot+'deg');const s=Math.sign(n);for(n=Math.abs(n);n>0;n--)send('e',i,s)},px=i<3?16:7;
+  d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);y0=e.clientY;done=0;d.focus({preventScroll:true})};
+  d.onpointermove=e=>{if(y0==null)return;const n=Math.trunc((y0-e.clientY)/px);turn(n-done);done=n};d.onpointerup=d.onpointercancel=()=>y0=null;
+  let acc=0;d.addEventListener('wheel',e=>{e.preventDefault();acc-=e.deltaY;const st=i<3?60:20,n=Math.trunc(acc/st);acc-=n*st;turn(n)},{passive:false});
+  d.onkeydown=e=>{const n={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10}[e.key];if(n){e.preventDefault();turn(n)}};
+  return d});
+// buttons, in the FM-1's order
+const HW=['FX','SEL','ENV','LFO','EDIT','GLO','HOME','SAVE','ARP','SEQ','PLAY','REC','OCT−','OCT+'],TX=['Kopák','Tikání','Basa','Akord','Melodie','Prach','Jiný vzor','Uložit','Echo','Nádech','Hrát','Nahrát','Níž','Výš'];
+const press=(i,d)=>{BT[i].classList.toggle('dn',!!d);send('b',i,d?1:0)};
+const BT=HW.map((h,i)=>{const b=document.createElement('button');b.id='b'+i;b.innerHTML=TX[i]+'<small>'+h+'</small>';$(i<6?'mu':'sy').append(b);
+  let on=0;const dn=()=>{if(!on){on=1;press(i,1)}},up=()=>{if(on){on=0;press(i,0)}};
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);dn()};b.onpointerup=b.onpointercancel=up;b.onblur=up;b.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();e.stopPropagation();dn()}};b.onkeyup=e=>{if(e.key==='Enter'||e.key===' '){e.stopPropagation();up()}};b.oncontextmenu=e=>e.preventDefault();return b});
+// 27 keys, F to G
+const kb=$('kb'),K=[],W=[];for(let i=0;i<27;i++){const bl=[1,3,6,8,10].includes((i+5)%12),b=document.createElement('button');b.className=bl?'b':'w';b.tabIndex=-1;b.dataset.i=i;if(bl)b.style.left='calc('+W.length/16*100+'% - 2%)';else W.push(b);b.setAttribute('aria-label',bl?'Černá klávesa':'Bílá klávesa '+W.length);K.push(b);kb.append(b)}
+const down={},hit=b=>{if(b){b.classList.add('dn');send('k',+b.dataset.i,1)}},off=b=>b&&b.classList.remove('dn'),under=e=>{const b=document.elementFromPoint(e.clientX,e.clientY);return b&&b.parentNode===kb?b:null};
+kb.onpointerdown=e=>{kb.setPointerCapture(e.pointerId);hit(down[e.pointerId]=under(e))};
+kb.onpointermove=e=>{if(!(e.pointerId in down))return;const b=under(e),o=down[e.pointerId];if(b!==o){off(o);hit(down[e.pointerId]=b)}};
+kb.onpointerup=kb.onpointercancel=e=>{off(down[e.pointerId]);delete down[e.pointerId]};
+const row=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma'],bk={Space:10,KeyE:8,KeyW:9,KeyR:11};for(let i=1;i<7;i++)bk['Digit'+i]=i-1;const dk={};
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const c=e.code;if(row.includes(c))hit(W[row.indexOf(c)]);else if(c in bk){e.preventDefault();dk[c]=1;press(bk[c],1)}});
+addEventListener('keyup',e=>{const c=e.code;if(row.includes(c))off(W[row.indexOf(c)]);else if(dk[c]){dk[c]=0;press(bk[c],0)}});
+addEventListener('blur',()=>{for(const c in dk)if(dk[c]){dk[c]=0;press(bk[c],0)}});
+const g=$('lcd').getContext('2d'),im=g.createImageData(240,240),o32=new Uint32Array(im.data.buffer);let pg=-2;
+function paint(){
+  const p=v.px;for(let i=0;i<57600;i++){const c=(p[i]&255)<<8|p[i]>>8,r=c>>11,gr=c>>5&63,b=c&31;o32[i]=0xff000000|(b<<3|b>>2)<<16|(gr<<2|gr>>4)<<8|(r<<3|r>>2)}
+  g.putImageData(im,0,0);
+  BT.forEach((b,i)=>b.classList.toggle('lit',!!(v.b>>i&1)));K.forEach((b,i)=>b.classList.toggle('lit',!!(v.k>>>i&1)));BT[10].firstChild.data=v.on?'Stop':'Hrát';
+  if(v.page!==pg){pg=v.page;EN.forEach((d,i)=>{const t=pg<0?T[i][1]:i>2?LK[pg][i-3]:T[i][2];d.lastChild.textContent=t;d.setAttribute('aria-label',T[i][0]+': '+t)});BT[9].firstChild.data=pg<0?'Nádech':'Sólo'}
+}
+got(box.view(0,true));
+}</script></body></html>

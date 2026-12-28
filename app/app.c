@@ -10,8 +10,7 @@ typedef char store_fits[sizeof(pd_store_t) <= 3900u ? 1 : -1];   /* one 4 KiB se
 
 void app_init(void)
 {
-    if (plat_store_load(OBJ_SETTINGS, &pd_store, sizeof pd_store) != (int)sizeof pd_store)
-        memset(&pd_store, 0, sizeof pd_store);
+    pd_store_loaded(plat_store_load(OBJ_SETTINGS, &pd_store, sizeof pd_store));
     pd_init(&pd_store);
     pu_init();
 }
@@ -87,6 +86,12 @@ int app_expect(const char *what, int *got)   /* the simulator's checks */
     else if (!strcmp(what, "bar")) *got = (int)pv.bar;
     else if (!strcmp(what, "echo")) *got = pv.echo;
     else if (!strcmp(what, "brk")) *got = pv.brk;
+    else if (!strcmp(what, "page")) *got = pu_page();
+    else if (!strcmp(what, "mine")) *got = pv.mine;
+    else if (!strcmp(what, "solo")) *got = pv.solo;
+    else if (!strcmp(what, "echolayer")) *got = pv.echo ? pv.echo_l : -1;
+    else if (!strcmp(what, "kickpitch")) *got = pv.lp[L_KICK][0];
+    else if (!strcmp(what, "kicks")) { int i; for (*got = i = 0; i < 32; i++) *got += pv.pat.kick[i] != 0; }
     else if (!strcmp(what, "slots")) *got = pd_store.n;
     else if (!strcmp(what, "notes")) { int i; for (*got = i = 0; i < 64; i++) *got += pv.pat.mel[i][1] != 0; }
     else return 0;
