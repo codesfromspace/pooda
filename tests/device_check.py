@@ -97,10 +97,23 @@ for chip in ("p25q80", "uc25hq80"):
         r = bench(keys, 3500, chip, flash=f)
         b = title(screen("100:pot:1023", 2500, chip, f, f"app/build/screens/saved-{chip}.ppm"))
         check(bool(r) and b == a, "after the power cycle it is there")
-print("== a layer in hand: the kick emptied and drawn again, the echo on it, all its knobs turned")
-r = bench("300:pot:1023,1500:PLAY,1600:PLAY^,9500:FX,10000:FX^,10200:REC,11200:REC^,11500:n0,11560:n0^,11700:n12,11760:n12^,12000:e3:-10,12200:e4:+8,12400:e5:+8,13000:ARP,15000:ARP^", 20000)
-check(bool(r) and late(r["pcm"]) == 0 and level(r["pcm"], 12)[1] > 0.02, "it plays on without a block late")
-screen("300:pot:1023,1500:PLAY,1600:PLAY^,9500:FX,10000:FX^", 11500, keep="app/build/screens/hand.ppm")
+print("== everything at once: every layer with its heavier sound, filter, drive and LFO, a long bright room, on a slower and slower chip")
+at, k = 1700, []
+for b, algo in (("FX", 2), ("SEL", 1), ("ENV", 4), ("LFO", 2), ("EDIT", 3), ("GLO", 4)):
+    k += [f"{at}:{b}", f"{at + 60}:{b}^", f"{at + 120}:e1:+{algo}", f"{at + 180}:e0:+1", f"{at + 240}:e3:-6", f"{at + 300}:e4:+10", f"{at + 360}:e5:+8", f"{at + 420}:e0:+1", f"{at + 480}:e4:+15", f"{at + 540}:e0:-1", f"{at + 600}:e0:-1"]
+    at += 700
+all_on = "300:pot:1023,1500:PLAY,1600:PLAY^," + ",".join(k) + f",{at}:HOME,{at + 60}:HOME^,{at + 200}:HOME,{at + 260}:HOME^,{at + 320}:SEQ,{at + 380}:SEQ^," + ",".join(f"{at + 600 + 150 * i}:n{(i * 7) % 27},{at + 670 + 150 * i}:n{(i * 7) % 27}^" for i in range(50))
+limit = None
+for mhz in (360, 300, 240, 192):
+    r = bench(all_on, at + 9000, mhz=mhz)
+    l = late(r["pcm"]) if r else -1
+    print(f"        {mhz} MHz: {l} audio blocks late", flush=True)
+    if l == 0:
+        limit = mhz
+    else:
+        break
+check(limit is not None and limit <= 300, f"everything at once keeps up down to {limit} MHz")
+screen(all_on, at + 3000, keep="app/build/screens/hand.ppm")
 s = screen("300:pot:1023,1500:PLAY,1600:PLAY^", 12000, keep="app/build/screens/playing.ppm")
 check(len(s) == 240, "the screen while it plays")
 print(f"{fails} FAILED" if fails else "ALL PASS")

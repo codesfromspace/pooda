@@ -47,11 +47,23 @@ static const song_t SONG[PD_NSONG] = {
     {{123, 8, 45, 56, 68, 84}, 4, KICK_FOUR, 2, 0, 3, 0, 1.f, 0.5f, 0.8f, 467, {{0, 3, 7, 10, 14}, {-5, 2, 5, 10, 14}}},
     {{76, 4, 50, 50, 75, 45}, 8, KICK_NONE, 4, 3, 1, 1, 0.f, 1.f, 1.1f, 489, {{0, 3, 7, 10, 14}, {5, 3, 7, 9, 12}, {-2, 2, 5, 9, 12}, {2, 5, 9, 12, 14}}},
 };
-int pd_scale(int i) { return SONG[i % PD_NSONG].scale; }
-static const int8_t SCALE[3][5] = {{0, 2, 3, 7, 10}, {0, 2, 3, 7, 9}, {0, 1, 3, 7, 10}};
+const int8_t PD_SCALE[PD_NSCALE][5] = {{0, 2, 3, 7, 10}, {0, 2, 3, 7, 9}, {0, 1, 3, 7, 10}, {0, 2, 4, 7, 9}, {0, 3, 5, 7, 11}, {0, 1, 5, 7, 8}};
+#define SCALE PD_SCALE
+const uint8_t PD_LFO[9] = {128, 64, 32, 16, 8, 4, 3, 2, 1}, PD_ECHO[7] = {1, 2, 3, 4, 5, 6, 8};
+static const uint8_t DEF[NLK] = {50, 50, 50, 50, 50, 0, 0, 50, 4, 0, 0, 0, 50, 50, 50, 100, 0, 0, 0, 32}, MAX[NLK] = {100, 100, 100, 100, 100, 100, 100, 100, 8, 100, 3, 3, 100, 100, 100, 100, 0, 0, 0, 32};
+static const uint8_t FDEF[NFX] = {2, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 0};
+int pd_max(int l, int k) { return k == LK_LEN && l == L_MEL ? 64 : MAX[k]; }
+int pd_def(int l, int k) { return k == LK_LEN && l == L_MEL ? 64 : DEF[k]; }
+int pd_types(int l) { return l == L_MEL ? 8 : 5; }
+static const int8_t CTYPE[PD_NTYPE][4] = {{3, 7, 10, 14}, {0, 3, 7, 10}, {0, 3, 7, 12}, {3, 5, 10, 14}, {4, 7, 11, 14}, {0, 4, 7, 11}, {0, 4, 7, 12}, {0, 4, 7, 10}, {4, 7, 10, 14}, {0, 5, 7, 10}, {0, 2, 7, 12}, {0, 3, 6, 9}, {0, 7, 12, 19}};
+/* kick: pitch, sweep, length, drive, click */
+static const float KTY[5][5] = {{1.f, 1.f, 1.f, 1.f, 1.f}, {.85f, .7f, 2.6f, .8f, .5f}, {1.1f, 1.4f, .8f, 2.4f, 2.5f}, {1.9f, .8f, .45f, 1.2f, 1.5f}, {1.f, 2.2f, 1.2f, 5.f, .3f}};
+/* dust: how often it cracks and how loud, hiss, bump, mains hum, a station somewhere */
+static const float DTY[5][6] = {{1.f, 1.f, 1.f, 1.f, 0, 0}, {.05f, .6f, 3.f, .6f, 0, 0}, {14.f, .4f, .9f, 0, 0, 0}, {.5f, .8f, .5f, 0, 0, 1.f}, {.2f, .7f, .4f, 5.f, 1.f, 0}};
 /* melody: keys, glass, felt, reed: brightness (in turns) and its decay, bell level (in turns), ratio and decay, length, level, attack */
-static const float TONE[4][8] = {{.143239f, .35f, .044563f, 3.003f, .06f, 1.1f, .285f, 220.f}, {.055704f, .5f, .087535f, 7.013f, .3f, 1.7f, .24f, 220.f},
-    {.079577f, .09f, .022282f, 2.002f, .03f, .5f, .36f, 160.f}, {.254648f, 1.2f, .019099f, 1.004f, .8f, 2.2f, .18f, 14.f}};
+static const float TONE[8][8] = {{.143239f, .35f, .044563f, 3.003f, .06f, 1.1f, .285f, 220.f}, {.055704f, .5f, .087535f, 7.013f, .3f, 1.7f, .24f, 220.f},
+    {.079577f, .09f, .022282f, 2.002f, .03f, .5f, .36f, 160.f}, {.254648f, 1.2f, .019099f, 1.004f, .8f, 2.2f, .18f, 14.f},
+    {.05f, .05f, .12f, 5.41f, .04f, .55f, .34f, 220.f}, {.015f, .5f, .02f, 2.f, .3f, 1.8f, .24f, 25.f}, {.08f, 1.5f, .12f, 3.51f, 1.2f, 2.4f, .2f, 220.f}, {.11f, 3.f, .05f, 2.f, 3.f, 3.f, .16f, 8.f}};
 static const uint8_t PMIN[NP] = {60, 0, 0, 50, 0, 0}, PMAX[NP] = {150, 11, 100, 72, 100, 100};
 
 pd_view_t pv;
@@ -62,7 +74,7 @@ enum { EV_KICK, EV_HAT, EV_CLAP, EV_WOOD, EV_BASS, EV_STAB, EV_MEL };
 typedef struct { float f[4], p[8], e, fe, v, l[2], b[2]; int hold; } group_t;
 typedef struct { float p, q, inc, env, mod, bell, att, v, pan; } mel_t;
 #define NEV 32
-#define ECHO 16640                           /* half rate: three sixteenths at 60 BPM and some wow */
+#define ECHO 24000                           /* half rate, 1.09 s; a longer echo is halved until it fits */
 #define LEN0 (4447 + 48)
 static struct {
     const song_t *g;
@@ -75,16 +87,22 @@ static struct {
     float sd;
     struct { uint32_t at; uint8_t t, a, b, c, use; } ev[NEV];
     struct { float p, e, e1, e2, click, att, v, lp; } k;
-    struct { float e, d, x1, y1, x2, y2, v; } h;
+    struct { float e, d, x1, y1, x2, y2, v, at, mp[4], sh, lp; int sc; } h;
     struct { float t, e, b1, v, b, l; } c;
     struct { float p, e, m, v, inc; } w;
-    struct { float f, tf, e, v, p; int g; } b;
+    struct { float f, tf, e, v, p, p2, fe, l, b; int g; } b;
     group_t st, pd;
     mel_t m[6]; int mi;
-    struct { float b, l, b2, l2, pink, hum; } d;
+    struct { float b, l, b2, l2, pink, hum, hp, rl, rb, rf; } d;
     float duck, dka, brk, gain, wp, fp, wow, dt, sc;
     float df[2], dh[2], eo[2], ei[2], en[2], ml[2], sh[2], hp[2], lp[4];
     int di, api[4], fdi[4], half;
+    /* what each layer goes through on its way out, set every 64 samples */
+    struct { float ph, rv, g, a1, a2, a3, k, hi, dr, dg, pl, pr, vol, pit, z[2][2]; uint8_t on, filt; } bus[NL];
+    struct { float a1, a2, a3, k, hi, z[2][2]; uint8_t on; } mf;
+    float dk[NL], echo_len;
+    int cbar;                                /* bars since the chord began */
+    int scbar;                               /* and the scene */
 } s;
 static int16_t echo[2][ECHO] POOL;
 static float apb[4][557], fdb[4][LEN0] POOL;
@@ -169,7 +187,7 @@ static void fresh(int32_t seed)
     for (i = 0; i < NL; i++) pv.here[i] = i == L_CHORD || i == L_DUST;
     s.intro = 1;
 }
-#define MINE(l) (pv.mine >> (l) & 1u)
+#define MINE(l) (pv.x.mine >> (l) & 1u)
 static void mutate(void)
 {
     pd_pat_t *p = &pv.pat;
@@ -222,8 +240,8 @@ static void arrange(void)                    /* every four bars */
 
 /* ------------------------------------------------------------ sequencer --- */
 static int act(int i) { return pv.solo ? i == pv.solo - 1 : pv.here[i] && !pv.mute[i]; }
-static float kn(int l, int k, float oct) { return fm_exp2f((float)(pv.lp[l][k] - 50) * .02f * oct); }   /* a layer's knob: 1 in the middle, oct octaves each way */
-static float kv(int l, int k) { return (float)pv.lp[l][k] * .02f; }
+static float kn(int l, int k, float oct) { return fm_exp2f((float)(pv.x.lp[l][k] - 50) * .02f * oct); }   /* a layer's knob: 1 in the middle, oct octaves each way */
+static float kv(int l, int k) { return (float)pv.x.lp[l][k] * .02f; }
 static void at(float ms, int t, int a, int b, int c)
 {
     int i;
@@ -234,42 +252,94 @@ static void at(float ms, int t, int a, int b, int c)
             return;
         }
 }
-static void tune(group_t *G) { int i, k = pv.par[P_KEY]; for (i = 0; i < 4; i++) G->f[i] = hz(48 + k + s.g->prog[pv.ci][i + 1] - (k > 6 ? 12 : 0)) / SR; }
+int pd_chord(int c, int8_t *o)
+{
+    const uint8_t *q = pv.x.ch[c & 7];
+    int i, j, k, t = q[CH_TYPE], root = (int8_t)q[CH_ROOT];
+    if (t >= PD_NTYPE) {                     /* the song's own voicing, moved if its root was turned */
+        const int8_t *w = SONG[pv.song].prog[q[CH_INV] % SONG[pv.song].n];
+        for (i = 0; i < 5; i++) o[i] = (int8_t)(w[i] + root);
+        for (t = 0; t < PD_NTYPE; t++) {     /* its name: the first type that holds all its notes */
+            for (i = 1, k = 1; i < 5; i++) { int d = (w[i] - w[0] + 24) % 12, in = d == 0; for (j = 0; j < 4; j++) in |= CTYPE[t][j] % 12 == d; k &= in; }
+            if (k) return t;
+        }
+        return 0;
+    }
+    o[0] = (int8_t)(root > 6 ? root - 12 : root);
+    for (i = 0; i < 4; i++) { int n = root + CTYPE[t][i]; while (n > 15) n -= 12; while (n < 0) n += 12; o[i + 1] = (int8_t)n; }
+    for (i = 1; i < 4; i++) for (j = i + 1; j < 5; j++) if (o[j] < o[i]) { int8_t z = o[i]; o[i] = o[j]; o[j] = z; }
+    for (i = 0; i < q[CH_INV] % 4; i++) o[i + 1] = (int8_t)(o[i + 1] + 12);
+    return t;
+}
+static int root(void) { int8_t c[5]; pd_chord(pv.ci, c); return c[0]; }
+static void tune_to(group_t *G, int slot) { int8_t c[5]; int i, k = pv.par[P_KEY]; pd_chord(slot, c); for (i = 0; i < 4; i++) G->f[i] = hz(48 + k + c[i + 1] - (k > 6 ? 12 : 0)) / SR; }
+static void tune(group_t *G) { tune_to(G, pv.ci); }
+static int chance(int l) { return pv.x.lp[l][LK_CHANCE] >= 100 || (noise() * .5f + .5f) * 100.f < (float)pv.x.lp[l][LK_CHANCE]; }
+static int at_step(int l, int st) { int n = pv.x.lp[l][LK_LEN]; return n ? st % n : 0; }
+static void scene_keep(void)                 /* what plays now is the scene that is on */
+{
+    uint8_t *c = pv.x.sc[pv.x.cur & 7]; int i;
+    for (c[SC_MUTE] = 0, i = 0; i < NL; i++) c[SC_MUTE] |= (uint8_t)(pv.mute[i] << i);
+    c[SC_MIST] = pv.par[P_MIST]; c[SC_FILT] = pv.x.fx[FX_FILT]; c[SC_LEN] |= 128;
+}
+static void scene_go(int n)
+{
+    uint8_t *c = pv.x.sc[n & 7]; int i;
+    scene_keep(); pv.x.cur = (uint8_t)(n & 7); s.scbar = 0;
+    if (!(c[SC_LEN] & 128)) { scene_keep(); return; }        /* a new one starts as the last one was */
+    for (i = 0; i < NL; i++) { pv.mute[i] = c[SC_MUTE] >> i & 1; if (!pv.mute[i]) pv.here[i] = 1; }
+    pv.par[P_MIST] = c[SC_MIST]; pv.x.fx[FX_FILT] = c[SC_FILT];
+}
 static void note(int d, float v)
 {
     mel_t *m = &s.m[s.mi = (s.mi + 1) % 6];
     int k = pv.par[P_KEY];
     m->p = m->q = m->att = 0; m->env = m->mod = m->bell = 1.f; m->v = v;
-    m->inc = hz(60 + k - (k > 6 ? 12 : 0) + SCALE[s.g->scale][d % 5] + 12 * (d / 5) + 12 * pv.oct) / SR;
+    m->inc = hz(60 + k - (k > 6 ? 12 : 0) + SCALE[pv.x.scale][d % 5] + 12 * (d / 5) + 12 * pv.oct) / SR;
     m->pan = .3f + .1f * (float)((d * 7) % 5);
     pv.pk[L_MEL] = 1; pv.lit = (uint8_t)d;
 }
 static void tick(void)
 {
     const pd_pat_t *p = &pv.pat;
-    int st = s.step, i = st % 32, key = pv.par[P_KEY], span;
+    int st = s.step, i, k, key = pv.par[P_KEY];
     float lo = (float)(pv.par[P_SWING] - 50) * .04f;
 #define J (noise() * .5f + .5f)
-    if (st % 16 == 0) { if (st) s.bar++; if (s.bar && s.bar % 4 == 0) arrange(); }
-    pv.ci = (uint8_t)(s.bar / s.g->bars % s.g->n);
-    if (act(L_KICK) && p->kick[i] && !pv.brk) at(0, EV_KICK, p->kick[i], 0, 0);
-    if (act(L_TICK)) {
-        int few = (50 - pv.lp[L_TICK][2]) * 3;   /* fewer: the quiet ones go first; more: ghosts between them */
+    if (st % 16 == 0) {                      /* a new bar: the chord, the scene, the machine's own ideas */
+        if (st) {
+            s.bar++; s.scbar++;
+            if (++s.cbar >= pv.x.ch[pv.ci][CH_LEN]) { s.cbar = 0; pv.ci = (uint8_t)((pv.ci + 1) % pv.x.nch); }
+            if (pv.ci >= pv.x.nch) pv.ci = 0;
+            if (pv.next_sc) { scene_go(pv.next_sc - 1); pv.next_sc = 0; }
+            else if (pv.x.chain && s.scbar >= 1 << (pv.x.sc[pv.x.cur][SC_LEN] & 7)) { for (k = 1; k < PD_NSC && !(pv.x.sc[(pv.x.cur + k) & 7][SC_LEN] & 128); k++) ; scene_go(pv.x.cur + k); }
+            if (s.bar % 4 == 0 && pv.x.autop) arrange();
+        }
+        if (!pv.x.autop || pv.x.chain) { for (k = 0; k < NL; k++) pv.here[k] = 1; s.intro = 0; }
+    }
+    for (k = 0; k < NL; k++) pv.pos[k] = (uint8_t)at_step(k, st);
+    i = pv.pos[L_KICK];
+    if (act(L_KICK) && p->kick[i] && !pv.brk && chance(L_KICK)) at(0, EV_KICK, p->kick[i], 0, 0);
+    i = pv.pos[L_TICK];
+    if (act(L_TICK) && chance(L_TICK)) {
+        int few = (50 - pv.x.lp[L_TICK][2]) * 3;   /* fewer: the quiet ones go first; more: ghosts between them */
         if (few < 0 && !p->hat[i] && (int)(J * 200.f) < -few) at(2.f + lo * 9.f * J, EV_HAT, 40, 0, 0);
         if (p->hat[i] > few) at(2.f + lo * 9.f * J, EV_HAT, p->hat[i], i % 16 == 14, 0);
         if (p->clap[i] > few) at(6.f + lo * 8.f * J, EV_CLAP, p->clap[i], 0, 0);
         if (p->wood[i] > few) at(lo * 12.f * J, EV_WOOD, p->wood[i], i % 3 != 0, 0);
     }
-    if (p->bass[i][2] && act(L_BASS) && !pv.brk) {
-        int n = key + s.g->prog[pv.ci][0] + p->bass[i][0];
+    i = pv.pos[L_BASS];
+    if (p->bass[i][2] && act(L_BASS) && !pv.brk && chance(L_BASS)) {
+        int n = key + root() + p->bass[i][0];
         at(4.f, EV_BASS, 36 + n - (n > 9 ? 12 : 0), p->bass[i][1], p->bass[i][2]);
     }
     if (act(L_CHORD)) {
-        if (p->stab[i]) at(3.f + lo * 10.f * J, EV_STAB, p->stab[i], 0, 0);
-        span = 16 * (s.g->bars < 2 ? s.g->bars : 2);
-        if (st % span == 0) { tune(&s.pd); s.pd.hold = (int)(s.sd * (float)(span - 5)); s.pd.v = s.g->pad; s.pd.fe = 1.f; pv.pk[L_CHORD] = 1; }
+        i = pv.pos[L_CHORD];
+        if (p->stab[i] && chance(L_CHORD)) at(3.f + lo * 10.f * J, EV_STAB, p->stab[i], 0, 0);
+        k = pv.x.ch[pv.ci][CH_LEN] - s.cbar; if (k > 2) k = 2;
+        if (st % 16 == 0 && s.cbar % 2 == 0) { tune(&s.pd); s.pd.hold = (int)(s.sd * (float)(16 * k - 5)); s.pd.v = s.g->pad; s.pd.fe = 1.f; pv.pk[L_CHORD] = 1; }
     }
-    if (p->mel[st % 64][1] && act(L_MEL)) at(8.f + lo * 22.f * J, EV_MEL, p->mel[st % 64][0], p->mel[st % 64][1], 0);
+    i = pv.pos[L_MEL];
+    if (p->mel[i][1] && act(L_MEL) && chance(L_MEL)) at(8.f + lo * 22.f * J, EV_MEL, p->mel[i][0], p->mel[i][1], 0);
     pv.step = (uint8_t)(st % 64); pv.bar = s.bar;
     s.step = st + 1;
     if (s.step >= 64 * 4096) s.step -= 64 * 4096;
@@ -278,27 +348,36 @@ static void fire(int t, int a, int b, int c)
 {
     float v = (float)a * (1.f / 255.f);
     if (t == EV_KICK) { s.k.p = s.k.att = 0; s.k.e = s.k.e1 = s.k.e2 = s.k.click = 1.f; s.k.v = v; if (v > .5f) { s.duck = 1.f; s.dka = 0; } pv.pk[L_KICK] = 1; }
-    else if (t == EV_HAT) { s.h.v = v * (.8f + .2f * J); s.h.e = 1.f; s.h.d = dec((b ? .09f : .012f + .03f * s.h.v) * kn(L_TICK, 1, 2.f)); pv.pk[L_TICK] = 1; }
+    else if (t == EV_HAT) { s.h.v = v * (.8f + .2f * J); s.h.e = 1.f; s.h.at = 0; s.h.d = dec((b ? .09f : .012f + .03f * s.h.v) * kn(L_TICK, 1, 2.f)); pv.pk[L_TICK] = 1; }
     else if (t == EV_CLAP) { s.c.t = 0; s.c.e = s.c.b1 = 1.f; s.c.v = v; pv.pk[L_TICK] = 1; }
     else if (t == EV_WOOD) { s.w.p = 0; s.w.e = s.w.m = 1.f; s.w.v = v; s.w.inc = (b ? 610.f : 455.f) * kn(L_TICK, 0, 1.f) / SR; pv.pk[L_TICK] = 1; }
-    else if (t == EV_BASS) { s.b.tf = hz(a) / SR; if (s.b.e < .05f && pv.lp[L_BASS][2] <= 60) s.b.f = s.b.tf; s.b.g = (int)((float)b * s.sd * .85f * kn(L_BASS, 1, 1.5f)); s.b.v = (float)c * (1.f / 255.f); pv.pk[L_BASS] = 1; }
+    else if (t == EV_BASS) { s.b.tf = hz(a) / SR; if (s.b.e < .05f && pv.x.lp[L_BASS][2] <= 60) s.b.f = s.b.tf; s.b.g = (int)((float)b * s.sd * .85f * kn(L_BASS, 1, 1.5f)); s.b.v = (float)c * (1.f / 255.f); s.b.fe = 1.f; pv.pk[L_BASS] = 1; }
     else if (t == EV_STAB) { tune(&s.st); s.st.hold = (int)(SR * .05f * kn(L_CHORD, 1, 2.f)); s.st.v = v * s.g->stab; s.st.fe = 1.f; pv.pk[L_CHORD] = 1; }
     else note(a, (float)b * (1.f / 255.f));
 }
 static void rewind_(void)
 {
     int i;
-    s.step = 0; s.bar = 0; s.next = 200.f; s.since = 0; pv.step = 0; pv.bar = 0; pv.ci = 0;
+    s.step = 0; s.bar = 0; s.next = 200.f; s.since = 0; pv.step = 0; pv.bar = 0; pv.ci = 0; s.cbar = s.scbar = 0; pv.next_sc = 0; for (i = 0; i < NL; i++) pv.pos[i] = 0;
     for (i = 0; i < NEV; i++) s.ev[i].use = 0;
     pv.solo = 0;
+}
+static void more_default(pd_more_t *x, int song)      /* everything where the song has it */
+{
+    const song_t *g = &SONG[song]; int l, k;
+    memset(x, 0, sizeof *x);
+    for (l = 0; l < NL; l++) for (k = 0; k < NLK; k++) x->lp[l][k] = (uint8_t)pd_def(l, k);
+    for (k = 0; k < NFX; k++) x->fx[k] = FDEF[k];
+    for (k = 0; k < PD_NCH; k++) { x->ch[k][CH_TYPE] = 255; x->ch[k][CH_INV] = (uint8_t)(k % g->n); x->ch[k][CH_LEN] = g->bars; x->sc[k][SC_LEN] = 3; }
+    x->type[L_MEL] = g->tone; x->nch = g->n; x->scale = g->scale; x->autop = 1;
 }
 static void load(int i)
 {
     int k;
     s.g = &SONG[i]; pv.song = (uint8_t)i; pv.oct = 0; pv.rec = 0;
     for (k = 0; k < NP; k++) pv.par[k] = s.g->par[k];
-    for (k = 0; k < NL; k++) { pv.mute[k] = 0; pv.lp[k][0] = pv.lp[k][1] = pv.lp[k][2] = pv.lp[k][3] = 50; }
-    pv.mine = 0;
+    for (k = 0; k < NL; k++) { pv.mute[k] = 0; }
+    more_default(&pv.x, i);
     fresh(s.g->seed);
     rewind_();
 }
@@ -319,15 +398,15 @@ static void put(int l, int n, int b)         /* what the brush, 0..10, leaves at
         else if (b < 8) p->clap[n] = (uint8_t)(90 + 60 * (b - 5));
         else p->wood[n] = (uint8_t)(80 + 60 * (b - 8));
     }
-    else if (l == L_BASS) { if (b < 0) p->bass[n][2] = 0; else { p->bass[n][0] = (uint8_t)(SCALE[s.g->scale][b % 5] + 12 * (b / 5)); p->bass[n][1] = 2; p->bass[n][2] = 220; } }
+    else if (l == L_BASS) { if (b < 0) p->bass[n][2] = 0; else { p->bass[n][0] = (uint8_t)(SCALE[pv.x.scale][b % 5] + 12 * (b / 5)); p->bass[n][1] = 2; p->bass[n][2] = 220; } }
     else if (l == L_CHORD) p->stab[n] = b < 0 ? 0 : (uint8_t)(100 + 15 * b);
     else if (l == L_MEL) { if (b < 0) p->mel[n][1] = 0; else { p->mel[n][0] = (uint8_t)(b + 1); p->mel[n][1] = 200; } }
 }
-static void own(int l) { pv.mine |= (uint8_t)(1u << l); pv.here[l] = 1; }
+static void own(int l) { pv.x.mine |= (uint8_t)(1u << l); pv.here[l] = 1; }
 static void keep(int l, int b)               /* recording: what was played, at the nearest step */
 {
     if (!pv.rec || !pv.on || !nsteps(l)) return;
-    put(l, (s.step - 1 + (s.next < s.sd * .5f) + 64) % nsteps(l), b);
+    put(l, at_step(l, s.step - 1 + (s.next < s.sd * .5f) + 64 * 63), b);
     own(l);
 }
 static void pad(int l, int b)
@@ -335,7 +414,7 @@ static void pad(int l, int b)
     s.live = PD_SR * 5;
     if (l == L_KICK) fire(EV_KICK, 75 + 18 * b, 0, 0);
     else if (l == L_TICK) { if (b < 5) fire(EV_HAT, 60 + 45 * b, 0, 0); else if (b < 8) fire(EV_CLAP, 90 + 60 * (b - 5), 0, 0); else fire(EV_WOOD, 80 + 60 * (b - 8), b & 1, 0); }
-    else if (l == L_BASS) { int n = pv.par[P_KEY] + s.g->prog[pv.ci][0] + SCALE[s.g->scale][b % 5] + 12 * (b / 5); fire(EV_BASS, 36 + n - (n > 9 ? 12 : 0), 2, 220); }
+    else if (l == L_BASS) { int n = pv.par[P_KEY] + root() + SCALE[pv.x.scale][b % 5] + 12 * (b / 5); fire(EV_BASS, 36 + n - (n > 9 ? 12 : 0), 2, 220); }
     else if (l == L_CHORD) { tune(&s.st); s.st.hold = (int)(SR * .06f * kn(L_CHORD, 1, 2.f)); s.st.v = .4f + .06f * (float)b; s.st.fe = .3f + (float)b * .14f; pv.pk[L_CHORD] = 1; }
     else if (l == L_MEL) note(b + 1, .8f);
     else { s.d.b += .4f + .16f * (float)b; s.d.b2 += .3f + .1f * (float)(10 - b); s.pops = PD_SR / 4; pv.pk[L_DUST] = 1; }
@@ -375,7 +454,7 @@ static void layer(int t, int l, int b)
             else if (l == L_MEL) p->mel[i][0] = (uint8_t)lim(p->mel[i][0] + d, 1, 16);
             else if (p->bass[i][2]) {        /* to the next note of the scale */
                 int v = p->bass[i][0];
-                do v += d; while (v >= 0 && v <= 24 && v % 12 != SCALE[s.g->scale][0] && v % 12 != SCALE[s.g->scale][1] && v % 12 != SCALE[s.g->scale][2] && v % 12 != SCALE[s.g->scale][3] && v % 12 != SCALE[s.g->scale][4]);
+                do v += d; while (v >= 0 && v <= 24 && v % 12 != SCALE[pv.x.scale][0] && v % 12 != SCALE[pv.x.scale][1] && v % 12 != SCALE[pv.x.scale][2] && v % 12 != SCALE[pv.x.scale][3] && v % 12 != SCALE[pv.x.scale][4]);
                 if (v >= 0 && v <= 24) p->bass[i][0] = (uint8_t)v;
             }
         }
@@ -401,18 +480,36 @@ static void again(int32_t seed, uint32_t which)   /* new patterns for these laye
     for (i = 0; i < NL; i++) { pv.here[i] = h[i]; if (!(which >> i & 1u)) take(&pv.pat, &was, i); }
     s.intro = in;
 }
+static void more_check(pd_more_t *x)         /* whatever the flash held, nothing out of its range */
+{
+    int l, k;
+    for (l = 0; l < NL; l++) { for (k = 0; k < NLK; k++) x->lp[l][k] = (uint8_t)lim(x->lp[l][k], k == LK_LEN, pd_max(l, k)); x->type[l] %= (uint8_t)pd_types(l); }
+    for (k = 0; k < NFX; k++) x->fx[k] = (uint8_t)lim(x->fx[k], 0, k == FX_ETIME ? 6 : 100);
+    for (k = 0; k < 8; k++) { x->ch[k][CH_ROOT] = (uint8_t)lim((int8_t)x->ch[k][CH_ROOT], -11, 11); x->ch[k][CH_LEN] = (uint8_t)lim(x->ch[k][CH_LEN], 1, 16); x->sc[k][SC_MUTE] &= 63; x->sc[k][SC_MIST] = (uint8_t)lim(x->sc[k][SC_MIST], 0, 100); x->sc[k][SC_FILT] = (uint8_t)lim(x->sc[k][SC_FILT], 0, 100); x->sc[k][SC_LEN] = (uint8_t)((x->sc[k][SC_LEN] & 128) | lim(x->sc[k][SC_LEN] & 7, 0, 5)); }
+    x->nch = (uint8_t)lim(x->nch, 1, PD_NCH); x->scale %= PD_NSCALE; x->cur &= 7; x->mine &= 63; x->autop &= 1; x->chain &= 1;
+}
 void pd_store_loaded(int bytes)
 {
-    int i, k;
-    if (bytes != (int)sizeof pd_store && bytes != (int)(sizeof pd_store - sizeof pd_store.h)) memset(&pd_store, 0, sizeof pd_store);
-    if (bytes != (int)sizeof pd_store) for (i = 0; i < PD_NSLOT; i++) { pd_store.h[i].mine = 0; for (k = 0; k < NL * 4; k++) pd_store.h[i].lp[k / 4][k % 4] = 50; }
+    static pd_hand_t old[PD_NSLOT];
+    int i, k, base = (int)(sizeof pd_store - sizeof pd_store.m);
+    if (bytes == (int)sizeof pd_store) return;
+    if (bytes != base && bytes != base + (int)sizeof old) { memset(&pd_store, 0, sizeof pd_store); return; }
+    if (bytes != base) memcpy(old, pd_store.m, sizeof old);
+    for (i = 0; i < PD_NSLOT; i++) {
+        pd_more_t *x = &pd_store.m[i];
+        more_default(x, pd_store.s[i].song % PD_NSONG);
+        if (bytes == base) continue;
+        for (k = 0; k < NL * 4; k++) x->lp[k / 4][k % 4] = old[i].lp[k / 4][k % 4];
+        x->lp[L_CHORD][LK_ECHO] = old[i].lp[L_CHORD][2]; x->lp[L_MEL][LK_ECHO] = old[i].lp[L_MEL][2]; x->lp[L_CHORD][2] = x->lp[L_MEL][2] = 50;   /* the echo moved to a page of its own */
+        x->mine = old[i].mine;
+    }
 }
 
 static void command(int t, int a, int b)
 {
     int i;
     switch (t) {
-    case C_PLAY: pv.on = (uint8_t)a; rewind_(); s.next = 200.f; break;
+    case C_PLAY: pv.on = (uint8_t)a; rewind_(); if (a && pv.x.chain) scene_go(0); s.next = 200.f; break;
     case C_PAR: if (a == P_KEY) pv.par[a] = (uint8_t)lim(pv.par[a] + b, 0, 11); else pv.par[a] = (uint8_t)lim(pv.par[a] + b, PMIN[a], PMAX[a]); break;
     case C_MUTE: pv.mute[a] ^= 1; if (!pv.mute[a]) pv.here[a] = 1; break;
     case C_LOAD: load(a); break;
@@ -423,11 +520,10 @@ static void command(int t, int a, int b)
         for (i = 0; i < NL; i++) { pv.mute[i] = q->mute[i] & 1; pv.here[i] = 1; }
         for (i = 0; i < 32; i++) { pv.pat.bass[i][0] %= 25; pv.pat.bass[i][1] %= 9; }
         for (i = 0; i < 64; i++) pv.pat.mel[i][0] %= 17;
-        for (i = 0; i < NL * 4; i++) pv.lp[i / 4][i % 4] = (uint8_t)lim(pd_store.h[a].lp[i / 4][i % 4], 0, 100);
-        pv.mine = pd_store.h[a].mine & 63u;
+        pv.x = pd_store.m[a]; more_check(&pv.x);
         s.intro = 0;
         break; }
-    case C_FRESH: again(a * 65536 + b, ~(uint32_t)pv.mine); break;     /* what a hand has made stays */
+    case C_FRESH: again(a * 65536 + b, ~(uint32_t)pv.x.mine); break;     /* what a hand has made stays */
     case C_ECHO: pv.echo = (uint8_t)a; if (a) { pv.echo_l = (uint8_t)b; if (b == L_CHORD) s.st.fe = 1.f; } break;
     case C_BREAK: pv.brk = (uint8_t)a; if (!a) pv.here[L_KICK] = pv.here[L_BASS] = 1; break;
     case C_REC: pv.rec ^= 1; break;
@@ -438,14 +534,38 @@ static void command(int t, int a, int b)
         keep(L_MEL, a - 1);
         break;
     case C_STAB: s.live = PD_SR * 5; tune(&s.st); s.st.hold = (int)(SR * .06f); s.st.v = .8f; s.st.fe = .3f + (float)a * .14f; pv.pk[L_CHORD] = 1; keep(L_CHORD, a); break;
-    case C_KNOB: i = b & 3; pv.lp[a][i] = (uint8_t)lim(pv.lp[a][i] + (b >> 3) - 64, 0, 100); break;
+    case C_KNOB:
+        i = b & 31; b = (b >> 5) - 128;
+        if (i == LK_TURN || i == LK_SHIFT || i == LK_MORE) layer(i == LK_TURN ? C_TURN : i == LK_SHIFT ? C_SHIFT : C_MORE, a, lim(b, -8, 8));
+        else if (i < NLK) pv.x.lp[a][i] = (uint8_t)lim(pv.x.lp[a][i] + b, i == LK_LEN, pd_max(a, i));
+        break;
+    case C_TYPE: pv.x.type[a] = (uint8_t)lim(pv.x.type[a] + b, 0, pd_types(a) - 1); break;
+    case C_FX: pv.x.fx[a] = (uint8_t)lim(pv.x.fx[a] + b, 0, a == FX_ETIME ? 6 : 100); break;
+    case C_CHORD: {
+        uint8_t *q = pv.x.ch[a >> 2 & 7]; int f = a & 3;
+        if (f == CH_ROOT) { i = (int8_t)q[f] + b; q[f] = (uint8_t)(q[CH_TYPE] == 255 ? lim(i, -11, 11) : lim(i, 0, 11)); }
+        else if (f == CH_LEN) { i = q[f]; for (; b > 0 && i < 16; b--) i = i < 4 ? i + 1 : i + 4; for (; b < 0 && i > 1; b++) i = i <= 4 ? i - 1 : i - 4; q[f] = (uint8_t)i; }
+        else {
+            if (q[CH_TYPE] == 255) { int8_t c[5]; int k = pd_chord(a >> 2, c); q[CH_ROOT] = (uint8_t)((c[0] + 24) % 12); q[CH_TYPE] = (uint8_t)k; q[CH_INV] = 0; if (f == CH_TYPE) b = 0; }
+            q[f] = (uint8_t)lim(q[f] + b, 0, f == CH_TYPE ? PD_NTYPE - 1 : 3);
+        }
+        if ((a >> 2 & 7) != pv.ci || !pv.on) break;
+        tune(&s.pd);                         /* the one that sounds changes at once */
+        break; }
+    case C_NCH: pv.x.nch = (uint8_t)lim(pv.x.nch + b, 1, PD_NCH); if (pv.ci >= pv.x.nch) { pv.ci = 0; s.cbar = 0; } break;
+    case C_HEAR: s.live = PD_SR * 5; tune_to(&s.st, a); s.st.hold = (int)(SR * .3f); s.st.v = .7f; s.st.fe = .8f; pv.pk[L_CHORD] = 1; break;
+    case C_SCALE: pv.x.scale = (uint8_t)lim(pv.x.scale + b, 0, PD_NSCALE - 1); break;
+    case C_SCENE: if (pv.on) pv.next_sc = (uint8_t)((a & 7) + 1); else scene_go(a); break;
+    case C_SCLEN: { uint8_t *q = &pv.x.sc[pv.x.cur][SC_LEN]; *q = (uint8_t)(128 | lim((*q & 7) + b, 0, 5)); break; }
+    case C_CHAIN: pv.x.chain = (uint8_t)(b > 0); scene_keep(); break;
+    case C_AUTO: pv.x.autop ^= 1; if (!pv.x.autop) for (i = 0; i < NL; i++) pv.here[i] = 1; break;
     case C_PAD: pad(a, lim(b, 0, 10)); break;
     case C_STEP: {
         int l = a & 7, br = lim(a >> 3, 0, 10), st = b & 15, n = nsteps(l), on = -1;
         for (i = 0; i < n / 16; i++) if (b >> (4 + i) & 1) { if (on < 0) on = !full(l, i * 16 + st); put(l, i * 16 + st, -1); if (on) put(l, i * 16 + st, br); }
         if (on >= 0) own(l);
         break; }
-    case C_AGAIN: again(s.nz, 1u << a); pv.mine &= (uint8_t)~(1u << a); pv.here[a] = 1; break;
+    case C_AGAIN: again(s.nz, 1u << a); pv.x.mine &= (uint8_t)~(1u << a); pv.here[a] = 1; break;
     case C_WIPE: case C_TURN: case C_MORE: case C_SHIFT: layer(t, a, b); break;
     case C_SOLO: pv.solo = (uint8_t)a; break;
     case C_SNAP: {
@@ -453,8 +573,7 @@ static void command(int t, int a, int b)
         q->pat = pv.pat; q->seed = s.seed; q->oct = pv.oct; q->song = pv.song;
         for (i = 0; i < NP; i++) q->par[i] = pv.par[i];
         for (i = 0; i < NL; i++) q->mute[i] = pv.mute[i];
-        for (i = 0; i < NL * 4; i++) pv.shot_h.lp[i / 4][i % 4] = pv.lp[i / 4][i % 4];
-        pv.shot_h.mine = pv.mine;
+        scene_keep(); pv.shot_m = pv.x;
         pv.snap = 1;
         break; }
     }
@@ -482,7 +601,7 @@ static inline float sn(float p)              /* sin(2 pi p), p >= 0 or a little 
 static inline float sat(float x) { if (x < -3.f) return -1.f; if (x > 3.f) return 1.f; { float z = x * x; return x * (27.f + z) / (27.f + 9.f * z); } }
 static inline float ab(float x) { return x < 0 ? -x : x; }
 
-static void chord(group_t *G, int soft, float cut, float att, float rel, float wow, float *o0, float *o1)
+static void chord(group_t *G, int wave, float spread, int soft, float cut, float att, float rel, float wow, float *o0, float *o1)
 {
     float w = 6.2831853f * cut / SR, f, dm[2], *out[2];
     int c, i;
@@ -492,16 +611,27 @@ static void chord(group_t *G, int soft, float cut, float att, float rel, float w
     G->fe *= soft ? .999985f : .99985f;
     f = w * (soft ? .7f + .5f * G->fe : .35f + 1.5f * G->fe);
     if (f > .9f) f = .9f;
-    dm[0] = wow * .9965f; dm[1] = wow * 1.0035f; out[0] = o0; out[1] = o1;
+    dm[0] = wow * (1.f - spread); dm[1] = wow * (1.f + spread); out[0] = o0; out[1] = o1;
     for (c = 0; c < 2; c++) {
         float x = 0, h;
         for (i = 0; i < 4; i++) {            /* band-limited saws, one detuned to each side */
             float d = G->f[i] * dm[c], p = G->p[i * 2 + c] + d, y;
             if (p >= 1.f) p -= 1.f;
             G->p[i * 2 + c] = p;
-            y = 2.f * p - 1.f;
-            if (p < d) { float t = p / d; y -= t + t - t * t - 1.f; }
-            else if (p > 1.f - d) { float t = (p - 1.f) / d; y -= t * t + t + t + 1.f; }
+            if (wave < 2) {
+                y = 2.f * p - 1.f;
+                if (p < d) { float t = p / d; y -= t + t - t * t - 1.f; }
+                else if (p > 1.f - d) { float t = (p - 1.f) / d; y -= t * t + t + t + 1.f; }
+                if (wave) {                  /* a square: less the same saw half a turn on */
+                    float h2 = p < .5f ? p + .5f : p - .5f, z = 2.f * h2 - 1.f;
+                    if (h2 < d) { float t = h2 / d; z -= t + t - t * t - 1.f; }
+                    else if (h2 > 1.f - d) { float t = (h2 - 1.f) / d; z -= t * t + t + t + 1.f; }
+                    y = (y - z) * .7f;
+                }
+            }
+            else if (wave == 2) y = .8f * sn(p) + .5f * sn(2.f * p) + .3f * sn(3.f * p) + .18f * sn(4.f * p);
+            else if (wave == 3) y = 1.2f * sn(p + 1.f + (.06f + .22f * G->fe) * sn(3.f * p));
+            else y = 1.5f * (p < .5f ? 4.f * p - 1.f : 3.f - 4.f * p) + noise() * .35f;
             x += y;
         }
         G->l[c] += f * G->b[c];
@@ -511,34 +641,88 @@ static void chord(group_t *G, int soft, float cut, float att, float rel, float w
     }
 }
 
+static float tan_(float x) { float z = x * x; return x * (1.f + z * (.3333f + z * (.1333f + z * .06f))); }   /* up to a radian or so */
+static void coef(float hz_, float res, float *k, float *a1, float *a2, float *a3)
+{
+    float g = tan_(3.14159265f * (hz_ < 20.f ? 20.f : hz_ > 14000.f ? 14000.f : hz_) / SR);
+    *k = 2.f - 1.9f * res; *a1 = 1.f / (1.f + g * (g + *k)); *a2 = g * *a1; *a3 = g * *a2;
+}
+static inline float svf(float *z, float x, float k, float a1, float a2, float a3, float hi)   /* low, or high where hi is 1 */
+{
+    float v3 = x - z[1], v1 = a1 * z[0] + a2 * v3, v2 = z[1] + a2 * z[0] + a3 * v3;
+    z[0] = 2.f * v1 - z[0] + 1e-15f; z[1] = 2.f * v2 - z[1];
+    return hi > 0 ? x - k * v1 - v2 : v2;
+}
+static void buses(void)                      /* every 64 samples: the LFOs and what they and the knobs make of each layer's way out */
+{
+    int l;
+    for (l = 0; l < NL; l++) {
+        const uint8_t *q = pv.x.lp[l];
+        float o, dep = (float)q[LK_DEPTH] * .01f, f = (float)q[LK_FILT] - 50.f, p = (float)q[LK_PAN] * .02f - 1.f, ph = s.bus[l].ph + 64.f / ((float)PD_LFO[q[LK_RATE]] * s.sd);
+        if (ph >= 1.f) { ph -= (float)(int)ph; s.bus[l].rv = noise(); }
+        s.bus[l].ph = ph;
+        o = q[LK_SHAPE] == 0 ? sn(ph) : q[LK_SHAPE] == 1 ? (ph < .5f ? 4.f * ph - 1.f : 3.f - 4.f * ph) : q[LK_SHAPE] == 2 ? 1.f - 2.f * ph : s.bus[l].rv;
+        s.bus[l].pit = dep > 0 && q[LK_DEST] == 2 ? fm_exp2f(o * dep * dep) : 1.f;
+        s.bus[l].vol = dep > 0 && q[LK_DEST] == 1 ? 1.f - dep * (.5f + .5f * o) : 1.f;
+        if (dep > 0 && q[LK_DEST] == 3) { p += o * dep; p = p < -1.f ? -1.f : p > 1.f ? 1.f : p; }
+        s.bus[l].pl = p > 0 ? 1.f - p : 1.f; s.bus[l].pr = p < 0 ? 1.f + p : 1.f;
+        s.bus[l].filt = f < 0 || f > 0 || q[LK_RES] || (dep > 0 && q[LK_DEST] == 0);
+        if (s.bus[l].filt) {
+            float oc = dep > 0 && q[LK_DEST] == 0 ? o * dep * 3.5f : 0, h = f > 0 ? 20.f * fm_exp2f(f * .172f + oc) : (f < 0 || oc == 0 ? 18000.f * fm_exp2f(f * .15f + oc) : 1800.f * fm_exp2f(oc));
+            s.bus[l].hi = f > 0 ? 1.f : 0;
+            coef(h, (float)q[LK_RES] * .01f, &s.bus[l].k, &s.bus[l].a1, &s.bus[l].a2, &s.bus[l].a3);
+        } else s.bus[l].z[0][0] = s.bus[l].z[0][1] = s.bus[l].z[1][0] = s.bus[l].z[1][1] = 0;
+        s.bus[l].dr = q[LK_DRIVE] ? 1.f + (float)(q[LK_DRIVE] * q[LK_DRIVE]) * .0024f : 0;
+        s.bus[l].dg = 1.f / (1.f + (float)q[LK_DRIVE] * .035f);
+        s.bus[l].on = s.bus[l].filt || q[LK_DRIVE] || q[LK_PAN] != 50 || dep > 0;
+    }
+    s.mf.on = pv.x.fx[FX_FILT] != 50;
+    if (s.mf.on) { float f = (float)pv.x.fx[FX_FILT] - 50.f; s.mf.hi = f > 0 ? 1.f : 0; coef(f > 0 ? 20.f * fm_exp2f(f * .172f) : 18000.f * fm_exp2f(f * .15f), .35f, &s.mf.k, &s.mf.a1, &s.mf.a2, &s.mf.a3); }
+    else s.mf.z[0][0] = s.mf.z[0][1] = s.mf.z[1][0] = s.mf.z[1][1] = 0;
+}
+static inline void way(int l, float *x, float *y)     /* one layer, both sides, through its filter, drive, level and place */
+{
+    if (s.bus[l].filt) { *x = svf(s.bus[l].z[0], *x, s.bus[l].k, s.bus[l].a1, s.bus[l].a2, s.bus[l].a3, s.bus[l].hi); *y = svf(s.bus[l].z[1], *y, s.bus[l].k, s.bus[l].a1, s.bus[l].a2, s.bus[l].a3, s.bus[l].hi); }
+    if (s.bus[l].dr > 0) { *x = sat(*x * 3.f * s.bus[l].dr) * s.bus[l].dg * .5f; *y = sat(*y * 3.f * s.bus[l].dr) * s.bus[l].dg * .5f; }
+    *x *= s.bus[l].pl * s.bus[l].vol; *y *= s.bus[l].pr * s.bus[l].vol;
+}
 void pd_render(float *lr, uint32_t N)
 {
     float dust, mist, sd, cut, fb, ds, rs, mlp, klp, d1, d2, sw, kE, kP1, kP2, kC, mE, mM, mB, wE, wM, cE, cB, dE, crk, g, dm, sr1 = 1.f / SR, qn, iq, kT, kS, kD, hB, cF, bH, bG, bR, sR, wD, hI, es[NL], v[NL];
     uint32_t n;
     int i;
-    const float *T; float mB0, mB2, mS;
+    const float *T; float mB0, mB2, mS, eS[NL], rS[NL], pS[NL], sp, pump, rw_, eL, rL, md; const float *DT = DTY[pv.x.type[L_DUST]], *KY = KTY[pv.x.type[L_KICK]]; int tT = pv.x.type[L_TICK], tB = pv.x.type[L_BASS], tC = pv.x.type[L_CHORD];
     while (rr != rw) { uint32_t r = rr & 63u; command(ring[r].t, ring[r].a, ring[r].b); rr++; }
     dust = pv.par[P_DUST] * .01f; mist = pv.par[P_MIST] * .01f; sw = pv.par[P_SWING] * .02f;
     s.sd = sd = SR * 15.f / (float)pv.par[P_BPM];
-    T = TONE[s.g->tone];
+    T = TONE[pv.x.type[L_MEL]];
     cut = 2600.f * s.g->cut * kn(L_CHORD, 0, 1.8f) * fm_powf(.17f, mist + 1e-6f); fb = pv.echo ? .86f : .34f + .28f * mist; ds = pv.echo && pv.echo_l == L_CHORD ? 1.f : .22f + .25f * mist;
     for (i = 0; i < NL; i++) { v[i] = kv(i, 3); es[i] = pv.echo && pv.echo_l == i ? 1.f : 0.f; }
-    ds *= kv(L_CHORD, 2);
-    kT = kn(L_KICK, 0, .8f); kS = kn(L_KICK, 2, 1.5f); kD = 1.5f * kn(L_KICK, 2, .7f);
-    hB = .62f - (float)(pv.lp[L_TICK][0] - 50) * .006f; cF = .16385f * kn(L_TICK, 0, 1.f);
+    /* sends: a layer the song sends already gets more or less of it, the others get some above the middle */
+    for (i = 0; i < NL; i++) { float e = (float)pv.x.lp[i][LK_ECHO] * .02f - 1.f, r = (float)pv.x.lp[i][LK_REV] * .02f - 1.f; eS[i] = e > 0 ? e * .8f : 0; rS[i] = r > 0 ? r * .6f : 0; pS[i] = (float)pv.x.lp[i][LK_PUMP] * .02f; }
+    es[L_KICK] += eS[L_KICK]; es[L_TICK] += eS[L_TICK]; es[L_BASS] += eS[L_BASS]; es[L_DUST] += eS[L_DUST];
+    ds *= kv(L_CHORD, LK_ECHO); if (es[L_CHORD] > 0) ds = 1.f;
+    fb += (float)(pv.x.fx[FX_EFB] - 50) * .01f; fb = fb < 0 ? 0 : fb > .97f ? .97f : fb;
+    eL = (float)pv.x.fx[FX_ELEVEL] * .02f; rL = (float)pv.x.fx[FX_RLEVEL] * .022f; rw_ = (float)pv.x.fx[FX_RWIDTH] * .02f;
+    sp = .0035f * kn(L_CHORD, 2, 2.5f); pump = .62f * (float)pv.x.fx[FX_PUMP] * .02f; pump *= pS[L_KICK]; if (pump > .97f) pump = .97f;   /* the kick's own knob: how hard it pumps the rest */
+    md = pv.x.fx[FX_DRIVE] ? 1.f + (float)pv.x.fx[FX_DRIVE] * .06f : 0;
+    i = PD_ECHO[pv.x.fx[FX_ETIME]]; s.echo_len = sd * (float)i; while (s.echo_len > (float)(2 * ECHO) * .97f) s.echo_len *= .5f;
+    kT = KY[0] * kn(L_KICK, 0, .8f); kS = KY[1] * kn(L_KICK, 2, 1.5f); kD = 1.5f * KY[3] * kn(L_KICK, 2, .7f);
+    hB = .62f - (float)(pv.x.lp[L_TICK][0] - 50) * .006f; cF = .16385f * kn(L_TICK, 0, 1.f);
     bH = kn(L_BASS, 0, 2.3f); bG = .002f * kn(L_BASS, 2, -3.5f); bR = dec(.02835f * kn(L_BASS, 1, 1.5f));
     sR = dec(.09069f * kn(L_CHORD, 1, 2.f)); wD = dust * kv(L_DUST, 2); hI = kv(L_DUST, 1); rs = .12f + .4f * mist;
     mlp = 1.f - fm_expf(-6.2831853f * 17000.f * fm_powf(.3f, mist * .6f + dust * .5f + 1e-6f) / SR);
     klp = 1.f - fm_expf(-6.2831853f * 5000.f * fm_powf(.05f, mist + 1e-6f) / SR);
-    d1 = 1.f - fm_expf(-6.2831853f * 2300.f / (SR * .5f)); d2 = 1.f - fm_expf(-6.2831853f * 260.f / (SR * .5f));
-    kE = dec(.16f * kn(L_KICK, 1, 1.4f)); kP1 = dec(.016f); kP2 = dec(.07f); kC = dec(.003f); mE = dec(T[5] * kn(L_MEL, 1, 2.f)); mM = dec(T[1] * kn(L_MEL, 0, 1.f)); mB = dec(T[4]);
-    wE = dec(.022f * kn(L_TICK, 1, 1.5f)); wM = dec(.01f); cE = dec(.055f * kn(L_TICK, 1, 1.5f)); cB = dec(.003f); dE = dec(.13f);
-    crk = (3.f + 42.f * dust * dust) * kn(L_DUST, 0, 2.5f) / SR; g = .8f + .13f * mist; dm = .45f - .22f * mist;
+    d1 = 1.f - fm_expf(-6.2831853f * 2300.f * fm_exp2f((float)(pv.x.fx[FX_ETONE] - 50) * .04f) / (SR * .5f)); d2 = 1.f - fm_expf(-6.2831853f * 260.f / (SR * .5f));
+    kE = dec(.16f * KY[2] * kn(L_KICK, 1, 1.4f)); kP1 = dec(.016f); kP2 = dec(.07f); kC = dec(.003f); mE = dec(T[5] * kn(L_MEL, 1, 2.f)); mM = dec(T[1] * kn(L_MEL, 0, 1.f)); mB = dec(T[4]);
+    wE = dec(.022f * kn(L_TICK, 1, 1.5f)); wM = dec(.01f); cE = dec(.055f * kn(L_TICK, 1, 1.5f)); cB = dec(.003f); dE = dec(.13f * fm_exp2f((float)(pv.x.fx[FX_PTIME] - 50) * .036f));
+    crk = (3.f + 42.f * dust * dust) * kn(L_DUST, 0, 2.5f) * DT[0] / SR; g = .8f + .13f * mist + (float)(pv.x.fx[FX_RSIZE] - 50) * .0035f; if (g > .985f) g = .985f;
+    dm = (.45f - .22f * mist) * fm_exp2f((float)(pv.x.fx[FX_RTONE] - 50) * .03f); if (dm > .95f) dm = .95f;
     qn = 2048.f * fm_powf(.06f, dust + 1e-6f); iq = 1.f / qn;
 
-    mB0 = T[0] * kn(L_MEL, 0, 1.6f); mB2 = T[2] * kn(L_MEL, 0, 1.6f); mS = es[L_MEL] > 0 ? 1.f : (.25f + mist * .3f) * kv(L_MEL, 2);
+    mB0 = T[0] * kn(L_MEL, 0, 1.6f); mB2 = T[2] * kn(L_MEL, 0, 1.6f) * kv(L_MEL, 2); mS = es[L_MEL] > 0 ? 1.f : (.25f + mist * .3f) * kv(L_MEL, LK_ECHO);
     for (n = 0; n < N; n++) {
-        float nz, duck, kick = 0, hat, clap = 0, wood = 0, bass, a0, a1, b0, b1, cl, cr, ml = 0, mr = 0, dl = 0, dr = 0, el, er, x, y, vl, vr, l, r, o[4], sum = 0, wow, gn;
+        float kl, kr, tl, tr, bl, br, ce, cv, nz, duck, kick = 0, hat, clap = 0, wood = 0, bass, a0, a1, b0, b1, cl, cr, ml = 0, mr = 0, dl = 0, dr = 0, el, er, x, y, vl, vr, l, r, o[4], sum = 0, wow, gn;
         s.now++;
         for (i = 0; i < NL; i++) s.lv[i] += (v[i] - s.lv[i]) * .003f;
         if (pv.on && (s.next -= 1.f) <= 0) { tick(); s.next += (s.step & 1) ? sd * sw : sd * (2.f - sw); }
@@ -546,40 +730,61 @@ void pd_render(float *lr, uint32_t N)
         if (s.live > 0) s.live--;
         s.gain += ((pv.on || s.live > 0 ? 1.f : 0.f) - s.gain) * .0004f;
         gn = s.gain;
+        if ((n & 63u) == 0) buses();
         if ((n & 15u) == 0) {
             s.wp += 16.f * .55f * sr1; if (s.wp > 1.f) s.wp -= 1.f;
             s.fp += 16.f * 5.3f * sr1; if (s.fp > 1.f) s.fp -= 1.f;
             s.wow = 1.f + wD * (.0045f * sn(s.wp) + .0007f * sn(s.fp));
         }
         wow = s.wow; nz = noise();
-        s.duck *= dE; s.dka += 250.f * sr1; duck = 1.f - .62f * MINF(1.f, s.dka) * s.duck;
+        s.duck *= dE; s.dka += 250.f * sr1; duck = pump * MINF(1.f, s.dka) * s.duck;
+        for (i = 0; i < NL; i++) { x = i == L_CHORD || i == L_BASS ? pS[i] : i == L_DUST ? .45f * pS[i] : pS[i] - 1.f; s.dk[i] = 1.f - duck * (x < 0 ? 0 : x); if (s.dk[i] < 0) s.dk[i] = 0; }
+        duck = 1.f - duck;
         s.brk += ((pv.brk ? 1.f : 0.f) - s.brk) * .00006f;
 
         if (s.k.e > 1e-4f) {
             s.k.e1 *= kP1; s.k.e2 *= kP2; s.k.e *= kE; s.k.click *= kC; s.k.att += 1500.f * sr1;
-            s.k.p += (47.f * kT + 125.f * kS * s.k.e1 + 24.f * s.k.e2) * sr1; if (s.k.p > 1.f) s.k.p -= 1.f;
-            kick = (sat(sn(s.k.p) * kD) * s.k.e * MINF(1.f, s.k.att) + nz * .12f * kS * s.k.click) * s.k.v;
+            s.k.p += (47.f * kT * s.bus[L_KICK].pit + 125.f * kS * s.k.e1 + 24.f * s.k.e2) * sr1; if (s.k.p > 1.f) s.k.p -= 1.f;
+            kick = (sat(sn(s.k.p) * kD) * s.k.e * MINF(1.f, s.k.att) + nz * .12f * kS * KY[4] * s.k.click) * s.k.v;
         }
-        s.k.lp += klp * (kick - s.k.lp); kick = s.k.lp * .64f * s.lv[L_KICK];
+        s.k.lp += klp * (kick - s.k.lp); kick = s.k.lp * .64f * s.lv[L_KICK]; kl = kr = kick;
+        if (s.bus[L_KICK].on) { way(L_KICK, &kl, &kr); kick = (kl + kr) * .5f; }
         s.h.e *= s.h.d; if (s.h.e < 1e-6f) s.h.e = 0;
-        y = nz - s.h.x1 + hB * s.h.y1; s.h.x1 = nz; s.h.y1 = y; x = y - s.h.x2 + hB * s.h.y2; s.h.x2 = y; s.h.y2 = x;
+        x = nz;
+        if (tT == 1) { for (x = 0, i = 0; i < 4; i++) { static const float MF[4] = {.1207f, .1553f, .1837f, .2311f}; s.h.mp[i] += MF[i]; if (s.h.mp[i] > 1.f) s.h.mp[i] -= 1.f; x += s.h.mp[i] < .5f ? .45f : -.45f; } }
+        else if (tT == 2) { s.h.lp += .3f * (nz - s.h.lp); x = s.h.lp * 2.2f; }
+        else if (tT == 4) { if (++s.h.sc >= 5) { s.h.sc = 0; s.h.sh = nz; } x = s.h.sh; }
+        y = x - s.h.x1 + hB * s.h.y1; s.h.x1 = x; s.h.y1 = y; x = y - s.h.x2 + hB * s.h.y2; s.h.x2 = y; s.h.y2 = x;
+        if (tT == 3) { s.h.at += (1.f - s.h.at) * .0025f; x *= s.h.at * 2.f; }
         hat = x * s.h.e * s.h.v * .15f * (1.f - mist * .55f) * s.lv[L_TICK];
         if (s.c.e > 1e-4f) {
-            s.c.t += sr1; s.c.l += cF * s.c.b; s.c.b += cF * (nz - s.c.l - .7f * s.c.b);
+            s.c.t += sr1; { float cF_ = cF; cF = cF_ * s.bus[L_TICK].pit; if (cF > .5f) cF = .5f; s.c.l += cF * s.c.b; s.c.b += cF * (nz - s.c.l - .7f * s.c.b); cF = cF_; }
             if (s.c.t < .021f) { s.c.b1 *= cB; if (s.c.t - sr1 < .0105f && s.c.t >= .0105f) s.c.b1 = 1.f; clap = s.c.b1; } else { s.c.e *= cE; clap = s.c.e; }
             clap *= s.c.b * s.c.v * .6f * s.lv[L_TICK];
         }
-        if (s.w.e > 1e-4f) { s.w.e *= wE; s.w.m *= wM; s.w.p += s.w.inc; wood = sn(s.w.p + .17507f * sn(s.w.p * 1.52f) * s.w.m + 1.f) * s.w.e * s.w.v * .2f * s.lv[L_TICK]; }
+        if (s.w.e > 1e-4f) { s.w.e *= wE; s.w.m *= wM; s.w.p += s.w.inc * s.bus[L_TICK].pit; wood = sn(s.w.p + .17507f * sn(s.w.p * 1.52f) * s.w.m + 1.f) * s.w.e * s.w.v * .2f * s.lv[L_TICK]; }
         s.b.f += (s.b.tf - s.b.f) * bG;
         if (s.b.g > 0) { s.b.g--; s.b.e += (1.f - s.b.e) * .006f; } else { s.b.e *= bR; if (s.b.e < 1e-6f) s.b.e = 0; }
-        s.b.p += s.b.f; if (s.b.p > 1.f) s.b.p -= 1.f;
-        bass = s.b.e > 0 ? sat((sn(s.b.p) + .22f * bH * sn(2.f * s.b.p) + .06f * bH * sn(3.f * s.b.p)) * 1.2f) * s.b.e * s.b.v * .4f * duck * s.lv[L_BASS] : 0;
-        chord(&s.st, 0, cut, .02f, sR, wow, &a0, &a1); chord(&s.pd, 1, cut * .75f, .00006f, .99995f, 2.f - wow, &b0, &b1);
-        cl = (a0 * .8f + b0 * .52f) * duck * s.lv[L_CHORD]; cr = (a1 * .8f + b1 * .52f) * duck * s.lv[L_CHORD];
+        s.b.p += s.b.f * s.bus[L_BASS].pit; if (s.b.p > 1.f) s.b.p -= 1.f;
+        hat *= s.dk[L_TICK]; clap *= s.dk[L_TICK]; wood *= s.dk[L_TICK];
+        tl = hat * .9f + clap * .6f + wood * .7f; tr = hat * 1.1f + clap * .6f + wood * .5f; ce = 0; cv = 0;
+        if (s.bus[L_TICK].on) { way(L_TICK, &tl, &tr); ce = (tl + tr) * .5f; }
+        if (tB && s.b.e > 0) {               /* a brighter bass: a wave through a filter that closes */
+            float d = s.b.f * s.bus[L_BASS].pit, w, f = d * (2.5f + 14.f * s.b.fe * bH) * 6.28f;
+            s.b.fe *= .99985f; s.b.p2 += d * 1.0065f; if (s.b.p2 > 1.f) s.b.p2 -= 1.f;
+            w = tB == 2 ? (s.b.p < .5f ? .8f : -.8f) : tB == 3 ? sn(s.b.p + 1.f + .35f * s.b.fe * bH * sn(2.f * s.b.p)) : 1.f - 2.f * s.b.p;
+            if (tB == 4) w = (w + 1.f - 2.f * s.b.p2) * .7f;
+            if (tB != 3) { if (f > .8f) f = .8f; s.b.l += f * s.b.b; s.b.b += f * (w - s.b.l - .8f * s.b.b); w = s.b.l; }
+            bass = sat((w * .8f + .5f * sn(s.b.p)) * 1.2f) * s.b.e * s.b.v * .36f * s.dk[L_BASS] * s.lv[L_BASS];
+        } else bass = s.b.e > 0 ? sat((sn(s.b.p) + .22f * bH * sn(2.f * s.b.p) + .06f * bH * sn(3.f * s.b.p)) * 1.2f) * s.b.e * s.b.v * .4f * s.dk[L_BASS] * s.lv[L_BASS] : 0;
+        bl = br = bass; if (s.bus[L_BASS].on) { way(L_BASS, &bl, &br); bass = (bl + br) * .5f; }
+        chord(&s.st, tC, sp, 0, cut, .02f, sR, wow * s.bus[L_CHORD].pit, &a0, &a1); chord(&s.pd, tC, sp, 1, cut * .75f, .00006f, .99995f, (2.f - wow) * s.bus[L_CHORD].pit, &b0, &b1);
+        cl = (a0 * .8f + b0 * .52f) * s.dk[L_CHORD] * s.lv[L_CHORD]; cr = (a1 * .8f + b1 * .52f) * s.dk[L_CHORD] * s.lv[L_CHORD];
+        if (s.bus[L_CHORD].on) way(L_CHORD, &cl, &cr);
         for (i = 0; i < 6; i++) {            /* soft two-operator keys */
             mel_t *m = &s.m[i];
             if (m->env > 1e-3f) {
-                float in = m->inc * wow, q;
+                float in = m->inc * wow * s.bus[L_MEL].pit, q;
                 m->env *= mE; m->mod *= mM; m->bell *= mB; m->att += T[7] * sr1;
                 m->p += in; if (m->p > 1.f) m->p -= 1.f; m->q += in * T[3]; if (m->q > 1.f) m->q -= 1.f;
                 q = mB0 * m->v * m->mod * sn(m->p);
@@ -588,26 +793,32 @@ void pd_render(float *lr, uint32_t N)
                 ml += q * (1.f - m->pan); mr += q * m->pan;
             }
         }
+        ml *= s.dk[L_MEL]; mr *= s.dk[L_MEL]; if (s.bus[L_MEL].on) way(L_MEL, &ml, &mr);
         if (s.pops > 0) s.pops--;
         if ((pv.on && act(L_DUST)) || s.pops > 0) {          /* crackle, hiss, the bump of a record going round */
             float i1 = 0, i2 = 0, his, bmp;
-            if (noise() * .5f + .5f < crk) { float z = noise() * .5f + .5f, z2 = z * z; z = z2 * z2 * z; if (s.nz & 64) i1 = z; else i2 = z; if (z > .3f) pv.pk[L_DUST] = 1; }
+            if (noise() * .5f + .5f < crk) { float z = noise() * .5f + .5f, z2 = z * z; z = z2 * z2 * z * DT[1]; if (s.nz & 64) i1 = z; else i2 = z; if (z > .3f) pv.pk[L_DUST] = 1; }
             s.d.l += .34f * s.d.b; s.d.b += .34f * (i1 * 5.f - s.d.l - .5f * s.d.b); s.d.l2 += .22f * s.d.b2; s.d.b2 += .22f * (i2 * 6.f - s.d.l2 - .4f * s.d.b2);
             s.d.pink += .09f * (nz - s.d.pink); s.d.hum += .0018f * (noise() - s.d.hum);
             his = (s.d.pink * .035f + nz * .0035f) * dust; bmp = s.d.hum * .25f * dust * (.6f + .4f * (1.f - 2.f * ab(2.f * s.wp - 1.f)));
-            his *= hI;
-            dl = s.lv[L_DUST] * ((s.d.b * .7f + s.d.b2 * .25f) * dust + his * 1.6f + bmp) * (.55f + .45f * duck);
-            dr = s.lv[L_DUST] * ((s.d.b2 * .7f + s.d.b * .25f) * dust + his * 1.3f + bmp) * (.55f + .45f * duck);
+            his *= hI * DT[2]; bmp *= DT[3];
+            if (DT[4] > 0) { s.d.hp += 50.f * sr1; if (s.d.hp > 1.f) s.d.hp -= 1.f; bmp += (sn(s.d.hp) * .02f + sn(3.f * s.d.hp) * .008f) * dust * hI; }
+            if (DT[5] > 0) { float f; if ((n & 63u) == 0) s.d.rf = .06f + .05f * sn(s.wp) + .03f * sn(s.fp); f = s.d.rf; s.d.rl += f * s.d.rb; s.d.rb += f * (nz - s.d.rl - .12f * s.d.rb); his += s.d.rb * .02f * dust * hI; }
+            dl = s.lv[L_DUST] * ((s.d.b * .7f + s.d.b2 * .25f) * dust + his * 1.6f + bmp) * s.dk[L_DUST];
+            dr = s.lv[L_DUST] * ((s.d.b2 * .7f + s.d.b * .25f) * dust + his * 1.3f + bmp) * s.dk[L_DUST];
+            if (s.bus[L_DUST].on) way(L_DUST, &dl, &dr);
         }
         /* tape echo, a dotted eighth, at half the rate: its loop has nothing above 2.3 kHz */
-        x = kick * .5f * es[L_KICK] + (hat + clap + wood) * es[L_TICK] + bass * .5f * es[L_BASS];
-        s.ei[0] += cl * ds + ml * mS + wood * .5f + x + dl * es[L_DUST]; s.ei[1] += cr * ds * .7f + mr * mS + clap * .15f + x * .7f + dr * es[L_DUST];
+        cv = (float)pv.x.lp[L_TICK][LK_ECHO] * .02f;
+        x = kick * .5f * es[L_KICK] + (s.bus[L_TICK].on ? ce : hat + clap + wood) * es[L_TICK] + bass * .5f * es[L_BASS];
+        s.ei[0] += cl * ds + ml * mS + (s.bus[L_TICK].on ? ce * .3f : wood * .5f) * cv + x + dl * es[L_DUST]; s.ei[1] += cr * ds * .7f + mr * mS + (s.bus[L_TICK].on ? ce : clap) * .15f * cv + x * .7f + dr * es[L_DUST];
         s.half ^= 1;
         if (s.half) {
             float rp, fr; int ri, rj;
-            s.dt += (sd * 3.f - s.dt) * .0004f;
+            s.dt += (s.echo_len - s.dt) * .0004f;
             rp = (float)s.di - s.dt * .5f * wow; if (rp < 0) rp += (float)ECHO;
             ri = (int)rp; fr = rp - (float)ri; if (ri >= ECHO) ri -= ECHO; rj = ri + 1 < ECHO ? ri + 1 : 0;
+            if (rp < 0) rp += (float)ECHO;
             for (i = 0; i < 2; i++) {
                 float e = ((float)echo[i][ri] * (1.f - fr) + (float)echo[i][rj] * fr) * (1.f / 32000.f);
                 s.df[i] += d1 * (e - s.df[i]); s.dh[i] += d2 * (s.df[i] - s.dh[i]);
@@ -619,15 +830,20 @@ void pd_render(float *lr, uint32_t N)
             el = (s.eo[0] + s.en[0]) * .5f; er = (s.eo[1] + s.en[1]) * .5f;
         } else { el = s.en[0]; er = s.en[1]; }
         /* the room: four allpasses into a four-line network */
-        x = ((cl + cr) * .4f + (ml + mr) * .9f + hat * .4f + wood + (el + er) * .35f) * rs + clap * (.35f + rs) + 1e-15f;
+        cv = (float)pv.x.lp[L_TICK][LK_REV] * .02f;
+        x = ((cl + cr) * .4f * (float)pv.x.lp[L_CHORD][LK_REV] * .02f + (ml + mr) * .9f * (float)pv.x.lp[L_MEL][LK_REV] * .02f + (el + er) * .35f) * rs + (s.bus[L_TICK].on ? ce * (.25f + rs) : (hat * .4f + wood) * rs + clap * (.35f + rs)) * cv
+            + kick * rS[L_KICK] * .5f + bass * rS[L_BASS] * .5f + (hat + wood) * rS[L_TICK] + (cl + cr) * rS[L_CHORD] * .3f + (ml + mr) * rS[L_MEL] * .5f + (dl + dr) * rS[L_DUST] + 1e-15f;
         for (i = 0; i < 4; i++) { float *q = &apb[i][s.api[i]], z = *q, v = x + z * .6f; *q = v; x = z - v * .6f; if (++s.api[i] >= APN[i]) s.api[i] = 0; }
         for (i = 0; i < 4; i++) { s.lp[i] += dm * (fdb[i][s.fdi[i]] - s.lp[i]); o[i] = s.lp[i] * g; sum += o[i]; }
         sum *= .5f; x *= .5f;
         for (i = 0; i < 4; i++) { fdb[i][s.fdi[i]] = x + o[i] - sum; if (++s.fdi[i] >= FDN[i]) s.fdi[i] = 0; }
-        vl = (o[0] - o[2]) * 1.1f * duck; vr = (o[1] - o[3]) * 1.1f * duck;
+        vl = (o[0] - o[2]) * rL * duck; vr = (o[1] - o[3]) * rL * duck;
+        x = (vl + vr) * .5f; y = (vl - vr) * .5f * rw_; vl = x + y; vr = x - y;
         /* master: thinner in the break, an old sampler's grain, a soft limit */
-        l = cl + ml + dl + el * .8f * duck + vl + hat * .9f + clap * .6f + wood * .7f + bass; r = cr + mr + dr + er * .8f * duck + vr + hat * 1.1f + clap * .6f + wood * .5f + bass;
-        s.hp[0] += .035f * (l - s.hp[0]); s.hp[1] += .035f * (r - s.hp[1]); l += kick - s.hp[0] * s.brk; r += kick - s.hp[1] * s.brk;
+        l = cl + ml + dl + el * .8f * eL * duck + vl + tl + bl; r = cr + mr + dr + er * .8f * eL * duck + vr + tr + br;
+        s.hp[0] += .035f * (l - s.hp[0]); s.hp[1] += .035f * (r - s.hp[1]); l += kl - s.hp[0] * s.brk; r += kr - s.hp[1] * s.brk;
+        if (s.mf.on) { l = svf(s.mf.z[0], l, s.mf.k, s.mf.a1, s.mf.a2, s.mf.a3, s.mf.hi); r = svf(s.mf.z[1], r, s.mf.k, s.mf.a1, s.mf.a2, s.mf.a3, s.mf.hi); }
+        if (md > 0) { l = sat(l * md) * (1.f / (.6f + .4f * md)); r = sat(r * md) * (1.f / (.6f + .4f * md)); }
         s.sc += 1.f - .348f * dust;
         if (s.sc >= 1.f) { s.sc -= 1.f; s.sh[0] = (float)(int)(l * qn + (l < 0 ? -.5f : .5f)) * iq; s.sh[1] = (float)(int)(r * qn + (r < 0 ? -.5f : .5f)) * iq; }
         l += (s.sh[0] - l) * dust * .7f; r += (s.sh[1] - r) * dust * .7f;

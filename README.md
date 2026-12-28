@@ -2,41 +2,39 @@
 
 Zaprášený, houpavý house pro kapesní syntezátor M-VAVE FM-1. Hraje sám, pomalu si zapomíná a dá se do něj sahat.
 
-**Stav: 0.3, zatím jen v emulátoru. Verze 0.1 běží na skutečném FM-1 (od 26. prosince 2026).**
+**Stav: 0.4, zatím jen v emulátoru. Verze 0.1 běží na skutečném FM-1 (od 26. prosince 2026).**
+
+## Hlavní obrazovka
+
+SELECT, ALGO, PRESET: tempo, tónina, skladba (24 hotových a až 6 vlastních). KNOB 1 až 4: Prach, Houpání, Mlha, Paměť. Bílé klávesy hrají melodii v tónině, černé právě znějící akord.
+
+## Otevřená vrstva (FX až GLO)
+
+Tlačítko vrstvu otevře, další stisk ji ztlumí, HOME se vrátí. Bílé klávesy jsou šestnáct kroků taktu, černé zahrají zvuk a vyberou, co se do kroků klade. OCT− a OCT+: psát do všech taktů, nebo jen do jednoho. ALGO: typ zvuku. PRESET: víc a míň not. SELECT listuje stránkami koleček:
+
+| Stránka | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+| --- | --- | --- | --- | --- |
+| Zvuk | podle vrstvy | podle vrstvy | podle vrstvy | Síla |
+| Filtr | Filtr (vlevo tlumí výšky, vpravo basy) | Rezonance | Zkreslení | Strana |
+| Pohyb (LFO) | Rychlost | Hloubka | Cíl | Tvar |
+| Prostor | Echo | Sál | Pumpa | Šance kroků |
+| Vzor | Posun | Výška nebo Důraz | Počet | Smyčka (délka v krocích) |
+
+Co upraví ruka, to stroj sám nemění, dokud mu to podržený HOME nevrátí.
+
+## Celek (HOME)
+
+Stránky Echo, Sál, Celek (pumpování, filtr, zkreslení), Akordy a Scény. U akordů bílé klávesy 1 až 8 vybírají, kolečka mění tón, typ, obrat a délku, ALGO počet a PRESET stupnici melodie. U scén bílé klávesy 1 až 8 přepínají od dalšího taktu, tlačítka vrstev tlumí a KNOB 4 zapíná řetěz.
+
+## Kdykoli
 
 | Ovladač | Co dělá |
 | --- | --- |
-| SELECT, ALGO, PRESET | tempo, tónina, skladba (24 hotových a až 6 vlastních) |
-| KNOB 1 Prach | praskání, šum, zrno starého sampleru, kolísání výšky |
-| KNOB 2 Houpání | swing a drobné opožďování |
-| KNOB 3 Mlha | zavře filtry a přidá prostor |
-| KNOB 4 Paměť | nízká pořád něco mění, na 100 vzor zamrzne |
-| FX, SEL, ENV, LFO, EDIT, GLO | vypnout a zapnout: kopák, tikání, basa, akord, melodie, prach |
-| HOME | jiný vzor, stejné akordy |
-| SAVE | uloží skladbu jako Moje 1 až 6; na vlastní skladbě ji přepíše |
-| ARP (držet) | akord se utrhne do páskového echa |
-| SEQ (držet) | zmizí kopák a basa, puštěním se vrátí |
-| PLAY, REC | start a stop; nahrávat melodii z kláves, dlouhý stisk ji smaže |
-| OCT−, OCT+ | oktáva melodie |
-| bílé klávesy | melodie, vždy v tónině |
-| černé klávesy | právě znějící akord, vlevo tlumený, vpravo otevřený |
-
-## Vrstva v ruce
-
-Krátké ťuknutí na FX až GLO vrstvu ztlumí. Podržené tlačítko předá celý přístroj té vrstvě. Když ho po podržení pustíš a nic jsi přitom neudělal, vrstva zůstane otevřená. Ťuknutí na stejné tlačítko ji zavře, na jiné přepne.
-
-| Ovladač | Co dělá s otevřenou vrstvou |
-| --- | --- |
-| bílé klávesy | šestnáct kroků taktu |
-| černé klávesy | zahrají zvuk a vyberou, co se do kroků klade |
-| KNOB 1 až 4 | zvuk vrstvy: kopák ladění, délka, náraz; tikání barva, délka, hustota; basa barva, délka, klouzání; akord filtr, délka, echo; melodie barva, délka, echo; prach praskání, šum, kolísání; čtvrté je vždy síla |
-| SELECT, ALGO, PRESET | posunout vzor; výš a níž nebo silněji a slaběji; víc a míň not |
-| OCT−, OCT+ | psát do všech taktů, nebo jen do jednoho |
-| HOME | vrátí vrstvu stroji s novým vzorem |
-| ARP, SEQ (držet) | echo jen pro tuhle vrstvu; sólo |
-| REC | nahrává vrstvu z kláves, dlouhý stisk ji smaže |
-
-Co upraví ruka, to stroj sám nemění, dokud mu to HOME nevrátí.
+| SEQ | drž: zmizí kopák a basa, s otevřenou vrstvou sólo. Ťuknutí mimo vrstvu: autopilot vypnout a zapnout |
+| ARP | drž: otevřená vrstva (jinak akord) jde do echa |
+| REC | nahrává klávesy, dlouhý stisk vrstvu smaže |
+| HOME | drž: jiný vzor |
+| SAVE | uloží jako Moje 1 až 6; na vlastní skladbě ji přepíše |
 
 MIDI zatím nepřijímá ani neposílá.
 

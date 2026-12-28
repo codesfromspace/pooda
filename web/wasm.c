@@ -21,4 +21,5 @@ int X(w_tick)(int ms) { pu_tick((uint32_t)ms); if (pu_want_save()) { pu_saved(1)
 uint32_t X(w_lit_buttons)(void) { return pu_lit_buttons(); }
 uint32_t X(w_lit_keys)(void) { return pu_lit_keys(); }
 int X(w_page)(void) { return pu_page(); }
+const char *X(w_name)(int i) { return i < E_N ? pu_enc_label(i) : i < 2 * E_N ? pu_enc_value(i - E_N) : pu_btn_label(i - 2 * E_N); }
 int X(w_on)(void) { return pv.on; }

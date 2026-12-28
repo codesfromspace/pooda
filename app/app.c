@@ -87,11 +87,22 @@ int app_expect(const char *what, int *got)   /* the simulator's checks */
     else if (!strcmp(what, "echo")) *got = pv.echo;
     else if (!strcmp(what, "brk")) *got = pv.brk;
     else if (!strcmp(what, "page")) *got = pu_page();
-    else if (!strcmp(what, "mine")) *got = pv.mine;
+    else if (!strcmp(what, "mine")) *got = pv.x.mine;
     else if (!strcmp(what, "solo")) *got = pv.solo;
     else if (!strcmp(what, "echolayer")) *got = pv.echo ? pv.echo_l : -1;
-    else if (!strcmp(what, "kickpitch")) *got = pv.lp[L_KICK][0];
+    else if (!strcmp(what, "kickpitch")) *got = pv.x.lp[L_KICK][0];
     else if (!strcmp(what, "kicks")) { int i; for (*got = i = 0; i < 32; i++) *got += pv.pat.kick[i] != 0; }
+    else if (!strcmp(what, "bank")) *got = pu_bank();
+    else if (!strcmp(what, "type")) *got = pu_page() >= 0 && pu_page() < NL ? pv.x.type[pu_page()] : -1;
+    else if (!strcmp(what, "auto")) *got = pv.x.autop;
+    else if (!strcmp(what, "nch")) *got = pv.x.nch;
+    else if (!strcmp(what, "chordtype")) { int8_t c[5]; *got = pd_chord(0, c); }
+    else if (!strcmp(what, "chordroot")) { int8_t c[5]; pd_chord(0, c); *got = c[0]; }
+    else if (!strcmp(what, "scene")) *got = pv.x.cur;
+    else if (!strcmp(what, "chain")) *got = pv.x.chain;
+    else if (!strcmp(what, "kickfilter")) *got = pv.x.lp[L_KICK][LK_FILT];
+    else if (!strcmp(what, "kicklen")) *got = pv.x.lp[L_KICK][LK_LEN];
+    else if (!strcmp(what, "etime")) *got = pv.x.fx[FX_ETIME];
     else if (!strcmp(what, "slots")) *got = pd_store.n;
     else if (!strcmp(what, "notes")) { int i; for (*got = i = 0; i < 64; i++) *got += pv.pat.mel[i][1] != 0; }
     else return 0;

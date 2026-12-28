@@ -18,7 +18,8 @@ class PudaBox {
   sound(L, R) { const n = L.length, f = new Float32Array(this.x.memory.buffer, this.x.w_audio(n), 2 * n); for (let i = 0; i < n; i++) { L[i] = f[2 * i]; R[i] = f[2 * i + 1]; } }
   view(ms, all) { // the time in ms; answers with copies
     this.t = ms; const x = this.x, s = x.w_tick(ms | 0), p = x.w_screen(all ? 1 : 0);
-    return { px: new Uint16Array(this.x.memory.buffer.slice(p, p + 115200)), b: x.w_lit_buttons(), k: x.w_lit_keys() >>> 0, page: x.w_page(), on: x.w_on(), store: s ? this.mem(x.w_store(), this.n).slice() : null };
+    const m = new Uint8Array(x.memory.buffer), names = []; for (let i = 0; i < 28; i++) { let q = x.w_name(i), e = q; while (m[e]) e++; names.push(Array.from(m.subarray(q, e))); }
+    return { names, px: new Uint16Array(this.x.memory.buffer.slice(p, p + 115200)), b: x.w_lit_buttons(), k: x.w_lit_keys() >>> 0, page: x.w_page(), on: x.w_on(), store: s ? this.mem(x.w_store(), this.n).slice() : null };
   }
 }
 if (typeof registerProcessor === 'function') registerProcessor('puda', class extends AudioWorkletProcessor {

@@ -10,25 +10,22 @@
 #define POOL
 #endif
 #define W 240
-static const char *const KEYN[12] = {"C moll", "C# moll", "D moll", "D# moll", "E moll", "F moll", "F# moll", "G moll", "G# moll", "A moll", "A# moll", "H moll"};
 static const uint8_t WHITE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BLACK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 typedef struct { float x, y, z, a, b; } mote_t;
 static struct {
-    int sel, want_save, snapping;
-    uint32_t ms, msg_until, rec_at, lit_until, frame_ms;
-    uint8_t rec_down, rec_done, lit;
-    int held, open;                          /* the layer whose button is down; the one left open; -1 none */
-    uint8_t used, was_open, solo, bar, brush[NL];   /* bar: 0 all of them, else the only one steps go to */
-    uint32_t held_at; int rec_layer;
-    char msg[40], title[24];
+    int sel, want_save, snapping, open, bank[2];     /* open: PG_*; bank: the layers', the whole's */
+    uint32_t ms, msg_until, rec_at, home_at, seq_at, lit_until, frame_ms;
+    uint8_t turned, rec_down, rec_done, home_down, solo, lit, bar, slot, brush[NL];   /* bar: 0 all of them, else the only one steps go to; slot: the chord in hand */
+    char msg[40], title[32];
     float glow[NL], lamp[3];
     mote_t m[70];
     uint32_t rng;
-    char head[64]; int head_sel, foot_page; uint8_t foot[4];
+    char head[64]; int head_id, foot_id, foot_v[4];
 } u;
 static uint8_t scene[PU_SCENE][W] POOL;      /* what is where: a material, or how much light falls there */
 enum { M_DARK, M_BEAM, M_FRAME, M_PANE, M_PANE2, M_GAP, M_FLOOR = 8, M_WALL = 72, M_END = 136 };
 
+static int vel(int r, int n);
 static float r01(void) { u.rng = u.rng * 1664525u + 1013904223u; return (float)(u.rng >> 8) * (1.f / 16777216.f); }
 static float mn(float a, float b) { return a < b ? a : b; }
 static float mx(float a, float b) { return a > b ? a : b; }
@@ -118,93 +115,203 @@ static void build_scene(void)
 }
 
 /* ---------------------------------------------------------------- panel --- */
-void pu_say(const char *a) { copy(u.msg, a, (int)sizeof u.msg); u.title[0] = 0; u.msg_until = u.ms + 1300; }
+void pu_say(const char *a) { copy(u.msg, a, (int)sizeof u.msg); u.title[0] = 0; u.turned = 0; u.msg_until = u.ms + 1300; }
 static void show(const char *t, const char *v) { pu_say(v); copy(u.title, t, (int)sizeof u.title); u.msg_until = u.ms + 1100; }
 static const char *name(int i) { static char b[8]; if (i < PD_NSONG) return pd_song_name[i]; memcpy(b, "Moje ", 5); num(b + 5, i - PD_NSONG + 1); return b; }
 void pu_init(void)
 {
+    static const uint8_t B[NL] = {10, 2, 0, 5, 4, 5};
     int i;
     memset(&u, 0, sizeof u);
-    u.held = u.open = u.foot_page = -1;
-    { static const uint8_t B[NL] = {10, 2, 0, 5, 4, 5}; memcpy(u.brush, B, NL); }
+    u.open = PG_MAIN; u.head_id = u.foot_id = -1;
+    memcpy(u.brush, B, NL);
     u.rng = 7; u.lamp[0] = 243; u.lamp[1] = 220; u.lamp[2] = 147;
     if (pd_store.n > PD_NSLOT) pd_store.n = 0;
     for (i = 0; i < 70; i++) { u.m[i].x = r01(); u.m[i].y = r01(); u.m[i].z = .3f + .7f * r01(); }
     build_scene();
     if (pd_store.sel && pd_store.sel <= pd_store.n) { u.sel = PD_NSONG + pd_store.sel - 1; pd_send(C_SLOT, pd_store.sel - 1, 0); }
+    show("Vrstvu otevře její tlačítko", "HOME je celek"); u.msg_until = 4000;
 }
 int pu_sel(void) { return u.sel; }
+
+/* ---------------------------------------------------------------- pages --- */
+/* A layer's button opens it: then the white keys are its steps, the black ones its sounds, SELECT turns the pages of its
+ * knobs and ALGO the kind of sound. The same button again mutes it; HOME goes back, and from there to the whole. */
+int pu_page(void) { return u.open; }
+int pu_bank(void) { return u.open == PG_MAIN ? 0 : u.bank[u.open == PG_ALL]; }
+static int hand(void) { return u.open >= 0 && u.open < NL ? u.open : -1; }
+static int all(int bank) { return u.open == PG_ALL && u.bank[1] == bank; }
+enum { B_ECHO, B_ROOM, B_ALL, B_CHORDS, B_SCENES, NBANK };
 static const char *const LN[NL] = {"Kopák", "Tikání", "Basa", "Akord", "Melodie", "Prach"};
+static const char *const BN[2][NBANK] = {{"Zvuk", "Filtr", "Pohyb", "Prostor", "Vzor"}, {"Echo", "Sál", "Celek", "Akordy", "Scény"}};
 static const char *const KN[NL][4] = {{"Ladění", "Délka", "Náraz", "Síla"}, {"Barva", "Délka", "Hustota", "Síla"}, {"Barva", "Délka", "Klouzání", "Síla"},
-    {"Filtr", "Délka", "Echo", "Síla"}, {"Barva", "Délka", "Echo", "Síla"}, {"Praskání", "Šum", "Kolísání", "Síla"}};
-/* A layer's button: a tap mutes it. Held, the panel is that layer's; held and let go with nothing done, it stays so until
- * the next tap. */
-int pu_page(void) { return u.held >= 0 && (u.used || u.ms - u.held_at > 300u) ? u.held : u.open; }
-static int bars(int l) { return l == L_MEL ? 4 : 2; }
-static int hand(void)                        /* something was done: the layer whose it is */
+    {"Jas", "Délka", "Rozladění", "Síla"}, {"Barva", "Délka", "Zvonek", "Síla"}, {"Praskání", "Šum", "Kolísání", "Síla"}};
+static const char *const KB[4][4] = {{"Filtr", "Rezonance", "Zkreslení", "Strana"}, {"Rychlost", "Hloubka", "Cíl", "Tvar"}, {"Echo", "Sál", "Pumpa", "Šance"}, {"Posun", "Výška", "Počet", "Smyčka"}};
+static const char *const KA[NBANK][4] = {{"Čas", "Návrat", "Barva", "Síla"}, {"Velikost", "Barva", "Síla", "Šířka"}, {"Pumpa", "Dech", "Filtr", "Zkreslení"}, {"Tón", "Typ", "Obrat", "Délka"}, {"Délka", "Mlha", "Filtr", "Řetěz"}};
+static const char *const KM[4] = {"Prach", "Houpání", "Mlha", "Paměť"};
+static const uint8_t PM[4] = {P_DUST, P_SWING, P_MIST, P_MEM};
+static const char *const TY[NL][8] = {{"Měkký", "Hluboký", "Tvrdý", "Dřevo", "Drť"}, {"Vzduch", "Kov", "Papír", "Šejkr", "Zrno"}, {"Sub", "Pila", "Čtverec", "FM", "Dvojitá"},
+    {"Pily", "Čtverce", "Varhany", "Sklo", "Dech"}, {"Klávesy", "Sklo", "Plsť", "Jazýček", "Kalimba", "Píšťala", "Zvon", "Harmonium"}, {"Deska", "Páska", "Déšť", "Rádio", "Kotelna"}};
+static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H"};
+static const char *const CT[PD_NTYPE] = {"m9", "m7", "m", "m11", "maj9", "maj7", "", "7", "9", "sus4", "sus2", "dim", "5"};
+static const char *const SCN[PD_NSCALE] = {"Moll", "Dórská", "Temná", "Dur", "Harmonická", "Japonská"};
+static const char *const LR[9] = {"8 taktů", "4 takty", "2 takty", "1 takt", "1/2", "1/4", "3/16", "1/8", "1/16"}, *const LD[4] = {"Filtr", "Síla", "Výška", "Strany"}, *const LS[4] = {"Sinus", "Trojúhelník", "Pila", "Náhoda"};
+static const char *const ET[7] = {"1/16", "1/8", "3/16", "1/4", "5/16", "3/8", "1/2"};
+
+static char *app(char *p, const char *q) { while (*q) *p++ = *q++; *p = 0; return p; }
+static void barsof(char *b, int n) { app(num(b, n), n == 1 ? " takt" : n < 5 ? " takty" : " taktů"); }
+static const char *chord_name(int slot)
 {
-    if (u.held >= 0) { u.used = 1; return u.held; }
-    return u.open;
+    static char b[12]; int8_t c[5]; int t = pd_chord(slot, c);
+    app(app(b, NN[(c[0] + pv.par[P_KEY] + 24) % 12]), CT[t]); return b;
+}
+static int bars(int l) { return l == L_MEL ? 4 : 2; }
+/* knob k, 0..3, of the open page: its value, its range and the value in words. mid: 1 when the middle is as written */
+static int value(int k, int *lo, int *hi, int *mid, char *b)
+{
+    int l = hand(), bk = pu_bank(), v = 0, i;
+    *lo = 0; *hi = 100; *mid = 0; b[0] = 0;
+    if (l >= 0) {
+        i = bk * 4 + k; v = pv.x.lp[l][i];
+        if (i < 8 || (i >= LK_ECHO && i < LK_CHANCE)) *mid = i != LK_RES && i != LK_DRIVE;
+        if (i == LK_RATE) { *hi = 8; app(b, LR[v]); }
+        else if (i == LK_DEST) { *hi = 3; app(b, LD[v]); }
+        else if (i == LK_SHAPE) { *hi = 3; app(b, LS[v]); }
+        else if (i == LK_CHANCE) app(num(b, v), " %");
+        else if (i == LK_LEN) { *lo = 1; *hi = pd_max(l, i); app(num(b, v), v == 1 ? " krok" : v < 5 ? " kroky" : " kroků"); }
+        else if (i >= LK_TURN) { *mid = 1; v = 50; app(b, "+/-"); }
+        else if (i == LK_FILT) app(b, v == 50 ? "Otevřený" : v < 50 ? "Tlumí výšky" : "Tlumí basy");
+        else if (i == LK_PAN && v == 50) app(b, "Střed");
+    } else if (u.open == PG_ALL && bk < B_CHORDS) {
+        static const uint8_t F[3][4] = {{FX_ETIME, FX_EFB, FX_ETONE, FX_ELEVEL}, {FX_RSIZE, FX_RTONE, FX_RLEVEL, FX_RWIDTH}, {FX_PUMP, FX_PTIME, FX_FILT, FX_DRIVE}};
+        i = F[bk][k]; v = pv.x.fx[i]; *mid = i != FX_ETIME && i != FX_DRIVE;
+        if (i == FX_ETIME) { *hi = 6; app(b, ET[v]); }
+        if (i == FX_FILT) app(b, v == 50 ? "Otevřený" : v < 50 ? "Tlumí výšky" : "Tlumí basy");
+    } else if (all(B_CHORDS)) {
+        const volatile uint8_t *q = pv.x.ch[u.slot]; int8_t c[5]; int t = pd_chord(u.slot, c);
+        if (k == 0) { v = (c[0] + 24) % 12; *hi = 11; app(b, NN[(v + pv.par[P_KEY]) % 12]); }
+        else if (k == 1) { v = t; *hi = PD_NTYPE - 1; app(b, CT[t][0] ? CT[t] : "dur"); }
+        else if (k == 2) { v = q[CH_TYPE] == 255 ? 0 : q[CH_INV] & 3; *hi = 3; num(b, v); }
+        else { v = q[CH_LEN]; *lo = 1; *hi = 16; barsof(b, v); }
+    } else if (all(B_SCENES)) {
+        if (k == 0) { v = pv.x.sc[pv.x.cur & 7][SC_LEN] & 7; *hi = 5; barsof(b, 1 << v); }
+        else if (k == 1) v = pv.par[P_MIST];
+        else if (k == 2) { v = pv.x.fx[FX_FILT]; *mid = 1; app(b, v == 50 ? "Otevřený" : v < 50 ? "Tlumí výšky" : "Tlumí basy"); }
+        else { v = pv.x.chain; *hi = 1; app(b, v ? "Zapnutý" : "Vypnutý"); }
+    } else {
+        v = pv.par[PM[k]];
+        if (k == 1) { *lo = 50; *hi = 72; app(num(b, v), " %"); }
+    }
+    if (!b[0]) num(b, v);
+    return v;
+}
+static const char *kname(int k)
+{
+    int l = hand(), bk = pu_bank();
+    if (l >= 0) return bk == 0 ? KN[l][k] : bk == 4 && k == 1 && l != L_BASS && l != L_MEL ? "Důraz" : KB[bk - 1][k];
+    return u.open == PG_ALL ? KA[bk][k] : KM[k];
+}
+const char *pu_enc_label(int e)
+{
+    if (e >= E_K1) return kname(e - E_K1);
+    if (e == E_SELECT) return u.open == PG_MAIN ? "Tempo" : "Stránka";
+    if (e == E_ALGO) return hand() >= 0 ? "Typ zvuku" : all(B_CHORDS) ? "Počet akordů" : "Tónina";
+    return hand() >= 0 ? "Počet not" : all(B_CHORDS) ? "Stupnice" : "Skladba";
+}
+const char *pu_enc_value(int e)
+{
+    static char b[32]; int lo, hi, mid, l = hand(), i, n;
+    if (e >= E_K1) { value(e - E_K1, &lo, &hi, &mid, b); return b; }
+    if (e == E_SELECT) { if (u.open == PG_MAIN) { num(b, pv.par[P_BPM]); return b; } return BN[l < 0][pu_bank()]; }
+    if (e == E_ALGO) { if (l >= 0) return TY[l][pv.x.type[l] & 7]; if (all(B_CHORDS)) { num(b, pv.x.nch); return b; } app(app(b, NN[pv.par[P_KEY]]), pv.x.scale == 3 ? " dur" : " moll"); return b; }
+    if (l == L_DUST) return "-";
+    if (l >= 0) { for (n = i = 0; i < bars(l) * 16; i++) n += vel(l, i) != 0; num(b, n); return b; }
+    return all(B_CHORDS) ? SCN[pv.x.scale % PD_NSCALE] : name(u.sel);
+}
+const char *pu_btn_label(int b)
+{
+    static const char *const T[K_NB] = {0, 0, 0, 0, 0, 0, "Celek", "Uložit", "Echo", "Nádech", "Hrát", "Nahrát", "Níž", "Výš"};
+    if (b < NL) return LN[b];
+    if (b == K_HOME && u.open != PG_MAIN) return "Zpět";
+    if (b == K_SEQ && hand() >= 0) return "Sólo";
+    if (b == K_PLAY && pv.on) return "Stop";
+    if (hand() >= 0 && b == K_OCTDN) return "Takt -";
+    if (hand() >= 0 && b == K_OCTUP) return "Takt +";
+    return T[b];
 }
 static const char *brush(int l, int b)
 {
     static char t[24]; char *p = t;
-    static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H"};
-    static const int8_t SC[3][5] = {{0, 2, 3, 7, 10}, {0, 2, 3, 7, 9}, {0, 1, 3, 7, 10}};
+    const int8_t *sc = PD_SCALE[pv.x.scale % PD_NSCALE];
     if (l == L_TICK) return b < 5 ? b < 2 ? "Činel tiše" : b < 4 ? "Činel" : "Činel silně" : b < 8 ? b < 7 ? "Tlesk" : "Tlesk silně" : b < 10 ? "Dřívko" : "Dřívko silně";
     if (l == L_BASS) {                       /* it follows the chords: so many semitones over their root */
-        int n = SC[pd_scale(pv.song)][b % 5] + 12 * (b / 5);
+        int n = sc[b % 5] + 12 * (b / 5);
         if (!n) return "Základ";
         *p++ = '+'; num(p, n); return t;
     }
     if (l == L_MEL) {
-        int d = b + 1, k = pv.par[P_KEY], n = 60 + k - (k > 6 ? 12 : 0) + SC[pd_scale(pv.song)][d % 5] + 12 * (d / 5) + 12 * pv.oct;
-        copy(t, NN[n % 12], 4); while (*p) p++;
-        num(p, n / 12 - 1); return t;
+        int d = b + 1, k = pv.par[P_KEY], n = 60 + k - (k > 6 ? 12 : 0) + sc[d % 5] + 12 * (d / 5) + 12 * pv.oct;
+        num(app(t, NN[n % 12]), n / 12 - 1); return t;
     }
-    copy(t, l == L_DUST ? "Lupnutí " : "Síla ", 12); while (*p) p++;
-    num(p, b + 1); return t;
+    num(app(t, l == L_DUST ? "Lupnutí " : "Síla "), b + 1); return t;
 }
+
+/* ---------------------------------------------------------------- hands --- */
 void pu_enc(int e, int d, uint32_t ms)
 {
-    static const struct { const char *n; uint8_t p, lo, hi; } P[E_N] = {{"Tempo", P_BPM, 60, 150}, {"Tónina", P_KEY, 0, 11}, {"Skladba", 0, 0, 0}, {"Prach", P_DUST, 0, 100}, {"Houpání", P_SWING, 50, 72}, {"Mlha", P_MIST, 0, 100}, {"Paměť", P_MEM, 0, 100}};
-    char b[12]; int v;
-    int l;
+    int l = hand(), k = e - E_K1, bk = pu_bank(), v, lo, hi, mid, f; char b[32];
     if (!d) return;
     u.ms = ms;
-    if ((l = hand()) >= 0) {                 /* the layer in hand */
-        if (e >= E_K1) {
-            d *= d > 1 || d < -1 ? 4 : 2;
-            v = pv.lp[l][e - E_K1] + d; v = v < 0 ? 0 : v > 100 ? 100 : v;
-            if (d > 60) d = 60;
-            if (d < -60) d = -60;
-            pd_send(C_KNOB, l, e - E_K1 + 8 * (d + 64)); num(b, v); show(KN[l][e - E_K1], b);
-        } else if (l != L_DUST) {
-            static const uint8_t C[3] = {C_TURN, C_SHIFT, C_MORE};
-            pd_send(C[e], l, d < -8 ? -8 : d > 8 ? 8 : d);
-            show(LN[l], e == E_SELECT ? d > 0 ? "později" : "dřív" : e == E_PRESET ? d > 0 ? "víc not" : "míň not" : l == L_BASS || l == L_MEL ? d > 0 ? "výš" : "níž" : d > 0 ? "silněji" : "slaběji");
-        }
+    if (e == E_SELECT && u.open != PG_MAIN) {
+        v = bk + (d > 0 ? 1 : -1); u.bank[l < 0] = v < 0 ? 0 : v >= NBANK ? NBANK - 1 : v; u.msg_until = ms;
         return;
     }
-    if (e == E_PRESET) {
+    if (e == E_PRESET && l < 0 && !all(B_CHORDS)) {
         v = u.sel + d; if (v < 0) v = 0; if (v >= PD_NSONG + pd_store.n) v = PD_NSONG + pd_store.n - 1;
-        if (v != u.sel) { u.sel = v; if (v < PD_NSONG) pd_send(C_LOAD, v, 0); else pd_send(C_SLOT, v - PD_NSONG, 0); }
+        if (v != u.sel) { u.sel = v; u.slot = 0; if (v < PD_NSONG) pd_send(C_LOAD, v, 0); else pd_send(C_SLOT, v - PD_NSONG, 0); }
         show("Skladba", name(u.sel));
         return;
     }
-    if (e >= E_K1 && (d > 2 || d < -2)) d *= 2;      /* a fast turn goes further */
-    v = pv.par[P[e].p] + d; if (v < P[e].lo) v = P[e].lo; if (v > P[e].hi) v = P[e].hi;
-    pd_send(C_PAR, P[e].p, d);
-    if (e == E_ALGO) show(P[e].n, KEYN[v]);
-    else { char *q = num(b, v); if (e == E_K2) memcpy(q, " %", 3); show(P[e].n, b); }
+    if (e < E_K1) {
+        if (e == E_SELECT) { v = pv.par[P_BPM] + d; num(b, v < 60 ? 60 : v > 150 ? 150 : v); pd_send(C_PAR, P_BPM, d); show("Tempo", b); }
+        else if (l >= 0 && e == E_ALGO) { v = pv.x.type[l] + d; hi = pd_types(l) - 1; pd_send(C_TYPE, l, d); show("Typ zvuku", TY[l][v < 0 ? 0 : v > hi ? hi : v]); }
+        else if (l >= 0) { if (l != L_DUST) { pd_send(C_MORE, l, d < -8 ? -8 : d > 8 ? 8 : d); show(LN[l], d > 0 ? "víc not" : "míň not"); } }
+        else if (all(B_CHORDS) && e == E_ALGO) { v = pv.x.nch + d; v = v < 1 ? 1 : v > PD_NCH ? PD_NCH : v; pd_send(C_NCH, 0, d); if (u.slot >= v) u.slot = (uint8_t)(v - 1); num(b, v); show("Počet akordů", b); }
+        else if (all(B_CHORDS)) { v = pv.x.scale + d; pd_send(C_SCALE, 0, d); show("Stupnice melodie", SCN[v < 0 ? 0 : v >= PD_NSCALE ? PD_NSCALE - 1 : v]); }
+        else { v = pv.par[P_KEY] + d; pd_send(C_PAR, P_KEY, d); show("Tónina", NN[v < 0 ? 0 : v > 11 ? 11 : v]); }
+        return;
+    }
+    v = value(k, &lo, &hi, &mid, b); f = hi - lo;
+    if (f >= 100 || (l >= 0 && bk == 4 && k == 3 && (d > 1 || d < -1))) d *= d > 1 || d < -1 ? 4 : 2;    /* a hundred is a long way: two at a time, a fast turn eight or more */
+    if (d > 100) d = 100;
+    if (d < -100) d = -100;
+    if (l >= 0) {
+        f = bk * 4 + k;
+        if (f >= LK_TURN && f < LK_LEN) {
+            if (l == L_DUST) return;
+            d = d > 0 ? (d + 1) / 2 : -((1 - d) / 2);
+            pd_send(C_KNOB, l, f + 32 * (d + 128));
+            show(LN[l], f == LK_TURN ? d > 0 ? "později" : "dřív" : f == LK_MORE ? d > 0 ? "víc not" : "míň not" : l == L_BASS || l == L_MEL ? d > 0 ? "výš" : "níž" : d > 0 ? "silněji" : "slaběji");
+            return;
+        }
+        pd_send(C_KNOB, l, f + 32 * (d + 128));
+    } else if (u.open == PG_ALL && bk < B_CHORDS) {
+        static const uint8_t F[3][4] = {{FX_ETIME, FX_EFB, FX_ETONE, FX_ELEVEL}, {FX_RSIZE, FX_RTONE, FX_RLEVEL, FX_RWIDTH}, {FX_PUMP, FX_PTIME, FX_FILT, FX_DRIVE}};
+        pd_send(C_FX, F[bk][k], d);
+    } else if (all(B_CHORDS)) pd_send(C_CHORD, u.slot * 4 + k, d);
+    else if (all(B_SCENES)) { if (k == 0) pd_send(C_SCLEN, 0, d); else if (k == 1) pd_send(C_PAR, P_MIST, d); else if (k == 2) pd_send(C_FX, FX_FILT, d); else pd_send(C_CHAIN, 0, d); }
+    else pd_send(C_PAR, PM[k], d);
+    u.title[0] = 0; u.turned = (uint8_t)(k + 1); u.msg_until = ms + 1100;       /* the screen reads the value as it comes to be */
 }
 void pu_key(int k)
 {
     int i, l = hand();
     for (i = 0; i < 16; i++) if (WHITE[i] == k) {
-        if (l < 0) pd_send(C_KEY, i + 1, 0);
-        else if (l == L_DUST) pd_send(C_PAD, l, i * 10 / 15);
-        else pd_send(C_STEP, l + 8 * u.brush[l], i + 16 * (u.bar && u.bar <= bars(l) ? 1 << (u.bar - 1) : 15));
+        if (l == L_DUST) pd_send(C_PAD, l, i * 10 / 15);
+        else if (l >= 0) pd_send(C_STEP, l + 8 * u.brush[l], i + 16 * (u.bar && u.bar <= bars(l) ? 1 << (u.bar - 1) : 15));
+        else if (all(B_CHORDS) && i < PD_NCH) { if (i >= pv.x.nch) pd_send(C_NCH, 0, i + 1 - pv.x.nch); u.slot = (uint8_t)i; pd_send(C_HEAR, i, 0); }
+        else if (all(B_SCENES) && i < PD_NSC) pd_send(C_SCENE, i, 0);
+        else pd_send(C_KEY, i + 1, 0);
     }
     for (i = 0; i < 11; i++) if (BLACK[i] == k) {
         if (l < 0) pd_send(C_STAB, i, 0);
@@ -213,59 +320,58 @@ void pu_key(int k)
 }
 void pu_button(int b, int down, uint32_t ms)
 {
-    int l;
+    int l = hand();
     u.ms = ms;
-    if (b <= K_GLO) {
-        if (down) {
-            if (u.held >= 0) return;         /* one at a time: the first one down has the panel */
-            u.held = b; u.held_at = ms; u.used = 0; u.was_open = u.open >= 0;
-            return;
-        }
-        if (u.held != b) return;
-        l = !u.used && ms - u.held_at > 300u; u.held = -1;
-        if (u.used) return;
-        if (l) { u.open = b; u.bar = 0; }                              /* held, nothing done: it stays */
-        else if (u.was_open) { u.open = u.open == b ? -1 : b; u.bar = 0; }   /* a tap closes it, or goes to the next */
-        else { pd_send(C_MUTE, b, 0); show(LN[b], pv.mute[b] ? "hraje" : "ticho"); }
+    if (b <= K_GLO) {                        /* opens the layer; the open one, or any among the scenes: mutes it */
+        if (!down) return;
+        if (l == b || all(B_SCENES)) { pd_send(C_MUTE, b, 0); show(LN[b], pv.mute[b] ? "hraje" : "ticho"); }
+        else { u.open = b; u.bar = 0; u.msg_until = ms; }
         return;
     }
-    if (b == K_ARP) { l = down ? hand() : 0; pd_send(C_ECHO, down, l < 0 ? L_CHORD : l); return; }
-    if (b == K_SEQ) {                        /* a breath; with a layer in hand, that layer alone */
-        if (down) { l = hand(); if (l >= 0) { pd_send(C_SOLO, l + 1, 0); show(LN[l], "sólo"); u.solo = 1; } else pd_send(C_BREAK, 1, 0); }
+    if (b == K_HOME) {                       /* a tap: back, or the whole; held: other patterns */
+        if (down) { u.home_down = 1; u.home_at = ms; }
+        else { if (u.home_down) { u.open = u.open == PG_MAIN ? PG_ALL : PG_MAIN; u.msg_until = ms; } u.home_down = 0; }
+        return;
+    }
+    if (b == K_ARP) { pd_send(C_ECHO, down, l < 0 ? L_CHORD : l); return; }
+    if (b == K_SEQ) {                        /* a breath; with a layer open, that layer alone. A tap: the autopilot */
+        if (down) { u.seq_at = ms; if (l >= 0) { pd_send(C_SOLO, l + 1, 0); show(LN[l], "sólo"); u.solo = 1; } else pd_send(C_BREAK, 1, 0); }
         else if (u.solo) { u.solo = 0; pd_send(C_SOLO, 0, 0); }
-        else pd_send(C_BREAK, 0, 0);
+        else { pd_send(C_BREAK, 0, 0); if (ms - u.seq_at < 220u) { pd_send(C_AUTO, 0, 0); show("Autopilot", pv.x.autop ? "vypnutý" : "zapnutý"); } }
         return;
     }
-    if (b == K_REC) {                        /* a short press records, a long one empties the melody */
-        if (down) { u.rec_down = 1; u.rec_done = 0; u.rec_at = ms; u.rec_layer = hand(); }
+    if (b == K_REC) {                        /* a short press records, a long one empties the layer */
+        if (down) { u.rec_down = 1; u.rec_done = 0; u.rec_at = ms; }
         else { if (u.rec_down && !u.rec_done) { pd_send(C_REC, 0, 0); pu_say(pv.rec ? "Nahrávání vypnuto" : "Nahrávám"); } u.rec_down = 0; }
         return;
     }
     if (!down) return;
-    if (b == K_HOME && (l = hand()) >= 0) { if (l != L_DUST) { pd_send(C_AGAIN, l, 0); show(LN[l], "jiný vzor"); } }
-    else if (b == K_HOME) { pd_send(C_FRESH, (int)(ms >> 4 & 0x3FFF), (int)(ms & 0x3FFF)); pu_say("Jiný vzor"); }
-    else if (b == K_SAVE) {
+    if (b == K_SAVE) {
         if (u.sel < PD_NSONG && pd_store.n >= PD_NSLOT) show("Plno, vyber Moje", "a přepiš ji");
         else if (!u.snapping) { u.snapping = 1; pv.snap = 0; pd_send(C_SNAP, 0, 0); }
     }
     else if (b == K_PLAY) pd_send(C_PLAY, !pv.on, 0);
-    else if ((b == K_OCTDN || b == K_OCTUP) && (l = hand()) >= 0) {   /* which bar the white keys write to */
+    else if (l >= 0) {                       /* OCT with a layer open: which bar the white keys write to */
         int n = u.bar + (b == K_OCTUP ? 1 : -1); char t[8];
         if (l == L_DUST) return;
         u.bar = (uint8_t)(n < 0 ? 0 : n > bars(l) ? bars(l) : n);
         num(t, u.bar); show(u.bar ? "Píšu jen do taktu" : "Píšu do", u.bar ? t : "všech taktů");
     }
-    else if (b == K_OCTDN) pd_send(C_OCT, -1, 0);
-    else if (b == K_OCTUP) pd_send(C_OCT, 1, 0);
+    else pd_send(C_OCT, b == K_OCTUP ? 1 : -1, 0);
 }
 void pu_tick(uint32_t ms)
 {
-    int i;
+    int i, l = hand();
     u.ms = ms;
-    if (u.rec_down && !u.rec_done && ms - u.rec_at > 800u) { u.rec_done = 1; i = u.rec_layer < 0 ? L_MEL : u.rec_layer; if (i != L_DUST) { pd_send(C_WIPE, i, 0); show(LN[i], "smazáno"); } }
+    if (u.rec_down && !u.rec_done && ms - u.rec_at > 800u) { u.rec_done = 1; i = l < 0 ? L_MEL : l; if (i != L_DUST) { pd_send(C_WIPE, i, 0); show(LN[i], "smazáno"); } }
+    if (u.home_down && ms - u.home_at > 600u) {
+        u.home_down = 0;
+        if (l < 0) { pd_send(C_FRESH, (int)(ms >> 4 & 0x3FFF), (int)(ms & 0x3FFF)); pu_say("Jiný vzor"); }
+        else if (l != L_DUST) { pd_send(C_AGAIN, l, 0); show(LN[l], "jiný vzor"); }
+    }
     if (u.snapping && pv.snap) {
         i = u.sel >= PD_NSONG ? u.sel - PD_NSONG : pd_store.n;
-        pd_store.s[i] = pv.shot; pd_store.h[i] = pv.shot_h;
+        pd_store.s[i] = pv.shot; pd_store.m[i] = pv.shot_m;
         if (i == pd_store.n) pd_store.n++;
         pd_store.sel = (uint8_t)(i + 1);
         u.sel = PD_NSONG + i; u.snapping = 0; u.want_save = 1;
@@ -277,24 +383,26 @@ int pu_want_save(void) { int w = u.want_save; u.want_save = 0; return w; }
 void pu_saved(int ok) { if (ok) show("Uloženo", name(u.sel)); else pu_say("Uložení selhalo"); }
 uint32_t pu_lit_buttons(void)
 {
-    uint32_t b = 0; int i;
-    if (pu_page() >= 0) b |= 1u << pu_page();     /* the layer in hand alone */
+    uint32_t b = 0; int i, l = hand();
+    if (l >= 0) b |= 1u << l;                /* the open layer alone; else those that play */
     else for (i = 0; i < NL; i++) if (!pv.mute[i]) b |= 1u << i;
+    if (u.open == PG_ALL) b |= 1u << K_HOME;
     if (pv.on) b |= 1u << K_PLAY;
     if (pv.rec) b |= 1u << K_REC;
     return b;
 }
-static int vel(int r, int i);
-static int here_bar(int l) { return u.bar && u.bar <= bars(l) ? u.bar - 1 : (pv.step >> 4) % bars(l); }
+static int here_bar(int l) { return u.bar && u.bar <= bars(l) ? u.bar - 1 : pv.pos[l] >> 4; }
 uint32_t pu_lit_keys(void)
 {
-    uint32_t k = 0; int i, l = pu_page(), b;
+    uint32_t k = 0; int i, l = hand(), b;
+    if (all(B_CHORDS)) return 1u << WHITE[pv.on && (u.ms >> 7 & 1) ? pv.ci & 7 : u.slot];
+    if (all(B_SCENES)) { for (i = 0; i < PD_NSC; i++) if (i == pv.x.cur ? 1 : (pv.x.sc[i][SC_LEN] & 128) && !(u.ms >> 7 & 3)) k |= 1u << WHITE[i]; return k; }
     if (l < 0) return u.lit >= 1 && u.lit <= 16 ? 1u << WHITE[u.lit - 1] : 0;
     if (l == L_DUST) return 0;
     b = here_bar(l);
     for (i = 0; i < 16; i++) {               /* the bar's steps; the one that plays blinks the other way */
         int on = vel(l, b * 16 + i) != 0;
-        if (pv.on && (pv.step >> 4) % bars(l) == b && (pv.step & 15) == i) on = !on;
+        if (pv.on && pv.pos[l] == b * 16 + i) on = !on;
         if (on) k |= 1u << WHITE[i];
     }
     return k | 1u << BLACK[u.brush[l]];
@@ -302,38 +410,37 @@ uint32_t pu_lit_keys(void)
 
 /* --------------------------------------------------------------- screen --- */
 static const int INK[3] = {240, 223, 214}, SOFT[3] = {184, 159, 160}, BACK[3] = {18, 12, 15}, RAIL[3] = {70, 53, 59}, HOT[3] = {255, 154, 130};
-int pu_head(uint16_t *px, int all)
+int pu_head(uint16_t *px, int again)
 {
-    char b[64], *p = b; int lamp[3] = {243, 220, 147}, i;
-    int pg = pu_page(), id = u.sel | (pg + 1) << 8;
-    const char *n = pg < 0 ? name(u.sel) : LN[pg];
-    p[0] = (char)('0' + pv.rec); p[1] = (char)(pv.on ? '1' : '0'); p += 2;
-    if (pv.rec) { memcpy(p, "REC  ", 5); p += 5; }
-    if (pv.on) { p = num(p, (int)pv.bar + 1); memcpy(p, " · ", 4); p += 4; }
-    p = num(p, pv.par[P_BPM]);
-    if (!all && u.head_sel == id && same(b, u.head)) return 0;
-    copy(u.head, b, (int)sizeof u.head); u.head_sel = id;
+    char b[64], *p = b; int lamp[3] = {243, 220, 147}, i, l = hand(), id = u.sel | (u.open + 1) << 8 | (pv.rec << 16) | (l >= 0 ? pv.mute[l] << 17 : 0);
+    const char *n = u.open == PG_MAIN ? name(u.sel) : l < 0 ? "Celek" : LN[l];
+    if (pv.rec) p = app(p, "REC  ");
+    if (pv.on) p = app(num(p, (int)pv.bar + 1), " · ");
+    num(p, pv.par[P_BPM]);
+    if (!again && u.head_id == id && same(b, u.head)) return 0;
+    copy(u.head, b, (int)sizeof u.head); u.head_id = id;
     for (i = 0; i < W * PU_HEAD; i++) px[i] = pack(BACK[0], BACK[1], BACK[2]);
-    if (pg >= 0) rect(px, PU_HEAD, 0, 0, W, PU_HEAD, lamp, 256);
-    text(px, PU_HEAD, &F_head, 7, 16, n, pg < 0 ? INK : BACK, -1);
-    text(px, PU_HEAD, &F_head, 233, 16, b + 2, pg >= 0 ? BACK : pv.rec ? HOT : lamp, 1);
+    if (u.open != PG_MAIN) rect(px, PU_HEAD, 0, 0, W, PU_HEAD, lamp, 256);
+    text(px, PU_HEAD, &F_head, 7, 16, n, u.open == PG_MAIN ? INK : BACK, -1);
+    if (l >= 0 && pv.mute[l]) text(px, PU_HEAD, &F_small, 14 + width(&F_head, n), 15, "ztlumeno", BACK, -1);
+    text(px, PU_HEAD, &F_head, 233, 16, b, u.open != PG_MAIN ? BACK : pv.rec ? HOT : lamp, 1);
     return 1;
 }
-int pu_foot(uint16_t *px, int all)
+int pu_foot(uint16_t *px, int again)
 {
-    static const char *const T[4] = {"Prach", "Houpání", "Mlha", "Paměť"};
-    static const uint8_t K[4] = {P_DUST, P_SWING, P_MIST, P_MEM};
-    int lamp[3] = {243, 220, 147}, i, pg = pu_page(), ch = all || pg != u.foot_page;
-    u.foot_page = pg;
-    for (i = 0; i < 4; i++) { uint8_t now = pg < 0 ? pv.par[K[i]] : pv.lp[pg][i]; if (u.foot[i] != now) ch = 1; u.foot[i] = now; }
+    int lamp[3] = {243, 220, 147}, i, lo, hi, mid, v, ch = again, id = (u.open + 1) * 8 + pu_bank(); char b[32];
+    if (id != u.foot_id) ch = 1;
+    u.foot_id = id;
+    for (i = 0; i < 4; i++) { v = value(i, &lo, &hi, &mid, b); if (v != u.foot_v[i]) ch = 1; u.foot_v[i] = v; }
     if (!ch) return 0;
     for (i = 0; i < W * PU_FOOT; i++) px[i] = pack(BACK[0], BACK[1], BACK[2]);
     for (i = 0; i < 4; i++) {
-        int v = pg < 0 && i == 1 ? (u.foot[1] - 50) * 44 / 22 : u.foot[i] * 44 / 100;
-        text(px, PU_FOOT, &F_small, 30 + i * 60, 13, pg < 0 ? T[i] : KN[pg][i], pg < 0 ? SOFT : INK, 0);
-        rect(px, PU_FOOT, 8 + i * 60, 18, 44, 3, RAIL, 256); 
-        if (pg < 0) rect(px, PU_FOOT, 8 + i * 60, 18, v, 3, lamp, 256);
-        else { rect(px, PU_FOOT, 8 + i * 60 + (v < 22 ? v : 22), 18, v < 22 ? 22 - v : v - 22, 3, lamp, 256); rect(px, PU_FOOT, 29 + i * 60, 16, 2, 7, INK, 256); }   /* from the middle: as written */
+        int x = 6 + i * 60, w;
+        v = value(i, &lo, &hi, &mid, b); w = (v - lo) * 48 / (hi - lo);
+        text(px, PU_FOOT, &F_small, x + 24, 13, kname(i), u.open == PG_MAIN ? SOFT : INK, 0);
+        rect(px, PU_FOOT, x, 18, 48, 3, RAIL, 256);
+        if (!mid) rect(px, PU_FOOT, x, 18, w, 3, lamp, 256);
+        else { rect(px, PU_FOOT, x + (w < 24 ? w : 24), 18, w < 24 ? 24 - w : w - 24, 3, lamp, 256); rect(px, PU_FOOT, x + 23, 16, 2, 7, INK, 256); }   /* from the middle: as written */
     }
     return 1;
 }
@@ -346,12 +453,24 @@ static int vel(int r, int n)                 /* what lies on board r at a step o
     if (r == L_CHORD) return pv.pat.stab[n];
     return r == L_MEL ? pv.pat.mel[n][1] : 0;
 }
-static void grid(uint16_t *px, int l, const int *c)   /* the layer in hand: every step of it, bar under bar, and the brush */
+static const int BRIGHT[3] = {255, 250, 240};
+static void tabs(uint16_t *px, const int *c)          /* the pages of the knobs, the open one lit */
 {
-    static const int WHITE_[3] = {255, 250, 240};
-    int nb = bars(l), h = nb == 4 ? 23 : 46, b, i, cur = (pv.step >> 4) % nb;
+    int i, l = hand();
+    rect(px, PU_SCENE, 0, 0, W, 17, BACK, 210);
+    for (i = 0; i < NBANK; i++) {
+        int on = i == pu_bank();
+        if (on) rect(px, PU_SCENE, i * 48 + 1, 1, 46, 15, c, 256);
+        text(px, PU_SCENE, &F_small, i * 48 + 24, 13, BN[l < 0][i], on ? BACK : SOFT, 0);
+    }
+}
+static void grid(uint16_t *px, int l, const int *c)   /* the open layer: every step of it, bar under bar, and the brush */
+{
+    int nb = bars(l), h = nb == 4 ? 23 : 46, b, i, len = pv.x.lp[l][LK_LEN];
     char t[8];
     rect(px, PU_SCENE, 0, 72, W, PU_SCENE - 72, BACK, 214);
+    rect(px, PU_SCENE, 0, 36, W, 28, BACK, 150);
+    text(px, PU_SCENE, &F_big, 8, 60, TY[l][pv.x.type[l] & 7], INK, -1);
     text(px, PU_SCENE, &F_small, 8, 86, l == L_DUST ? "Hraj na klávesy" : "Černé klávesy", SOFT, -1);
     text(px, PU_SCENE, &F_head, 232, 87, brush(l, u.brush[l]), c, 1);
     if (l == L_DUST) {
@@ -362,13 +481,46 @@ static void grid(uint16_t *px, int l, const int *c)   /* the layer in hand: ever
         int y = 95 + b * (h + 1), sel = !u.bar || u.bar == b + 1;
         num(t, b + 1); text(px, PU_SCENE, &F_small, 8, y + h / 2 + 4, t, sel ? c : RAIL, 0);
         for (i = 0; i < 16; i++) {
-            int x = 16 + i * 13 + i / 4 * 4, n = b * 16 + i, v = vel(l, n), on = pv.on && b == cur && i == (pv.step & 15), hh, yy;
-            rect(px, PU_SCENE, x, y, 12, h - 2, RAIL, on ? 256 : i % 4 ? 90 : 150);
+            int x = 16 + i * 13 + i / 4 * 4, n = b * 16 + i, v = vel(l, n), on = pv.on && n == pv.pos[l], out = n >= len, hh, yy;
+            rect(px, PU_SCENE, x, y, 12, h - 2, RAIL, out ? 25 : on ? 256 : i % 4 ? 90 : 150);
             if (!v) continue;
             if (l == L_BASS || l == L_MEL) { int p = l == L_BASS ? pv.pat.bass[n][0] * 100 / 24 : pv.pat.mel[n][0] * 100 / 16; hh = 5; yy = y + (h - 7) - (h - 7) * (p > 100 ? 100 : p) / 100; }
             else { hh = 3 + (h - 5) * v / 255; yy = y + h - 2 - hh; }
-            rect(px, PU_SCENE, x, yy, 12, hh, on ? WHITE_ : c, sel ? 256 : 110);
+            rect(px, PU_SCENE, x, yy, 12, hh, on ? BRIGHT : c, out ? 40 : sel ? 256 : 110);
         }
+    }
+}
+static void whole(uint16_t *px, const int *c)
+{
+    int i, k, lo, hi, mid, v; char b[32];
+    rect(px, PU_SCENE, 0, 22, W, PU_SCENE - 22, BACK, 200);
+    if (all(B_CHORDS) || all(B_SCENES)) for (i = 0; i < 8; i++) {      /* eight boxes, as the first eight white keys */
+        int x = 6 + i % 4 * 58, y = 48 + i / 4 * 70, on, there, hot; const int *ink;
+        if (all(B_CHORDS)) { there = i < pv.x.nch; hot = i == u.slot; on = pv.on && i == pv.ci; }
+        else { there = pv.x.sc[i][SC_LEN] >> 7; hot = i == pv.x.cur; on = i == pv.next_sc - 1 && (u.ms >> 7 & 1); }
+        rect(px, PU_SCENE, x, y, 54, 64, hot ? c : RAIL, hot ? 256 : there ? 200 : 60);
+        ink = hot ? BACK : there ? INK : SOFT;
+        num(b, i + 1); text(px, PU_SCENE, &F_small, x + 4, y + 13, b, ink, -1);
+        if (on) rect(px, PU_SCENE, x, y + 60, 54, 4, BRIGHT, 256);
+        if (!there) continue;
+        if (all(B_CHORDS)) {
+            const char *n = chord_name(i);
+            text(px, PU_SCENE, width(&F_head, n) > 50 ? &F_small : &F_head, x + 27, y + 36, n, ink, 0);
+            barsof(b, pv.x.ch[i][CH_LEN]); text(px, PU_SCENE, &F_small, x + 27, y + 54, b, ink, 0);
+        } else {
+            for (k = 0; k < NL; k++) { int m = hot ? pv.mute[k] : pv.x.sc[i][SC_MUTE] >> k & 1; rect(px, PU_SCENE, x + 8 + k % 3 * 14, y + 20 + k / 3 * 12, 10, 9, ink, m ? 50 : 256); }
+            barsof(b, 1 << (pv.x.sc[i][SC_LEN] & 7)); text(px, PU_SCENE, &F_small, x + 27, y + 57, b, ink, 0);
+        }
+    }
+    if (all(B_CHORDS)) text(px, PU_SCENE, &F_small, 120, 40, "Bílé klávesy 1 až 8 vybírají akord", SOFT, 0);
+    else if (all(B_SCENES)) text(px, PU_SCENE, &F_small, 120, 40, "Bílé klávesy přepínají, vrstvy tlumí", SOFT, 0);
+    else for (i = 0; i < 4; i++) {
+        int x = 30 + i * 60, h;
+        v = value(i, &lo, &hi, &mid, b); h = (v - lo) * 110 / (hi - lo);
+        rect(px, PU_SCENE, x - 16, 70, 32, 110, RAIL, 110);
+        if (mid) { rect(px, PU_SCENE, x - 16, h > 55 ? 180 - h : 125, 32, h > 55 ? h - 55 : 55 - h, c, 256); rect(px, PU_SCENE, x - 16, 124, 32, 2, INK, 256); }
+        else rect(px, PU_SCENE, x - 16, 180 - h, 32, h, c, 256);
+        num(b, v); text(px, PU_SCENE, &F_head, x, 58, all(B_ECHO) && i == 0 ? ET[v] : b, INK, 0);
     }
 }
 void pu_scene(uint16_t *px)
@@ -376,7 +528,7 @@ void pu_scene(uint16_t *px)
     static const uint8_t LT[4][3] = {{243, 220, 147}, {226, 190, 160}, {205, 196, 190}, {236, 206, 132}};
     static const int WHITE_[3] = {255, 250, 240}, FOG[3] = {190, 165, 160};
     static const uint8_t MAT[M_FLOOR][3] = {{20, 13, 16}, {43, 29, 34}, {74, 52, 58}, {0, 0, 0}, {0, 0, 0}, {33, 22, 26}, {0, 0, 0}, {0, 0, 0}};
-    uint16_t pal[M_END]; int pg = pu_page();
+    uint16_t pal[M_END]; int pg = u.open;
     int c[3], y, x, i, r, k, n = 0, cnt; float mist = pv.par[P_MIST] * .01f, dust = pv.par[P_DUST] * .01f, dt;
     dt = (float)(u.ms - u.frame_ms) * .06f; if (dt > 4.f) dt = 4.f; u.frame_ms = u.ms;     /* 1 at 60 frames a second */
     for (i = 0; i < 3; i++) { u.lamp[i] += ((float)LT[pv.ci & 3][i] - u.lamp[i]) * .02f * dt; c[i] = (int)u.lamp[i]; }
@@ -398,13 +550,14 @@ void pu_scene(uint16_t *px)
         }
         for (x = 0; x < W; x++) px[n++] = pal[scene[y][x]];
     }
-    if (pg >= 0) grid(px, pg, c);
+    if (pg == PG_ALL) whole(px, c);
+    else if (pg >= 0) grid(px, pg, c);
     else for (r = 0; r < NL; r++) {          /* six boards, sixteen steps */
         float yy = 104.f + (float)r * 14.3f + (float)(r * r) * .15f, w = 128.f + (float)r * 15.f, x0 = (238.f - w) * .5f + 6.f;
-        int off = pv.mute[r] || !pv.here[r], st = pv.step & 15;
+        int off = pv.mute[r] || !pv.here[r], st = pv.pos[r] & 15;
         rect(px, PU_SCENE, (int)x0 - 10, (int)yy + 8, (int)w + 14, 1, BACK, 90);
         for (i = 0; i < 16; i++) {
-            float X = x0 + (float)i * w / 16.f; int on = pv.on && i == st, v = r < L_DUST ? vel(r, (pv.step & (r == L_MEL ? 48 : 16)) + i) : 0;
+            float X = x0 + (float)i * w / 16.f; int on = pv.on && i == st, v = r < L_DUST ? vel(r, (pv.pos[r] & 48) + i) : 0;
             if (r == L_DUST) { if ((float)((i * 7 + (int)(pv.bar % 5u) * 3) % 5) < 1.f + dust * 3.f) rect(px, PU_SCENE, (int)X + i * 5 % 4, (int)yy + 2 + i * 3 % 4, 2, 2, c, off ? 26 : (int)(64.f + 128.f * u.glow[L_DUST])); }
             else if (v) { float z = 2.f + 3.4f * (float)v / 255.f; blob(px, PU_SCENE, X + 3.f, yy + 3.f, z, z * .72f, on && !off ? WHITE_ : c, off ? 41 : on ? 256 : 115 + v / 2); }
             else rect(px, PU_SCENE, (int)X + 2, (int)yy + 2, 2, 1, c, on ? 180 : 40);
@@ -424,11 +577,18 @@ void pu_scene(uint16_t *px)
         rect(px, PU_SCENE, (int)(xa + (xb - xa) * m->x), (int)Y, m->z > .75f ? 2 : 1, m->z > .75f ? 2 : 1, c, (int)((.25f + .6f * m->z) * 256.f));
     }
     for (i = 0; i < NL; i++) u.glow[i] *= 1.f - .14f * mn(dt, 3.f);
+    if (pg == PG_MAIN) {
+        char b[16];
+        if (pv.x.autop) text(px, PU_SCENE, &F_small, 7, 14, "Autopilot", SOFT, -1);
+        if (pv.x.sc[pv.x.cur][SC_LEN] & 128) { num(app(b, "Scéna "), pv.x.cur + 1); text(px, PU_SCENE, &F_small, 233, 14, b, SOFT, 1); }
+    } else tabs(px, c);
     if ((int32_t)(u.msg_until - u.ms) > 0) {
-        const pd_font_t *f = width(&F_big, u.msg) <= 200 ? &F_big : &F_head;
-        int y = pg < 0 ? 58 : 7;             /* clear of the steps */
-        rect(px, PU_SCENE, 14, y, 212, u.title[0] ? 58 : 44, BACK, 226);
-        if (u.title[0]) text(px, PU_SCENE, &F_small, 120, y + 16, u.title, SOFT, 0);
-        text(px, PU_SCENE, f, 120, y + (u.title[0] ? 45 : 30) - (f == &F_big ? 0 : 3), u.msg, c, 0);
+        char b[32]; const char *m = u.msg, *q = u.title; const pd_font_t *f;
+        int y = pg == PG_MAIN ? 58 : 19, lo, hi, mid;         /* clear of the steps */
+        if (u.turned) { value(u.turned - 1, &lo, &hi, &mid, b); m = b; q = kname(u.turned - 1); }
+        f = width(&F_big, m) <= 200 ? &F_big : &F_head;
+        rect(px, PU_SCENE, 14, y, 212, q[0] ? 52 : 44, BACK, 236);
+        if (q[0]) text(px, PU_SCENE, &F_small, 120, y + 15, q, SOFT, 0);
+        text(px, PU_SCENE, f, 120, y + (q[0] ? 42 : 30) - (f == &F_big ? 0 : 3), m, c, 0);
     }
 }

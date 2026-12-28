@@ -13,11 +13,17 @@ expect bar >9
 shot hraje.png
 turn K3 10
 wait 60
-expect mist 60
+expect mist 70
 shot mlha.png
 tap FX
 wait 60
+expect page 0
+tap FX
+wait 60
 expect mutes 1
+tap HOME
+wait 60
+expect page -1
 press ARP
 wait 60
 expect echo 1
@@ -58,7 +64,7 @@ shot ulozeno.png
 reboot
 wait 900
 expect sel 24
-expect mist 60
+expect mist 70
 expect mutes 1
 expect notes 2
 turn PRESET -22
@@ -72,39 +78,26 @@ wait 60
 expect sel 19
 wait 1500
 shot vltava.png
-# --- 0.3: a layer in hand
+# --- a layer open: its button, steps, pages, sounds
 turn PRESET -30
 wait 60
 expect sel 0
 expect playing 1
 wait 9000
-# a tap still mutes
 tap FX
 wait 60
-expect mutes 1
-expect page -1
-tap FX
-wait 60
-expect mutes 0
-# held: the panel is the kick's; the knob is its pitch, the white keys its steps
-press FX
-wait 400
 expect page 0
+expect mutes 0
 turn K1 -5
 wait 60
 expect kickpitch 40
-release FX
-wait 60
-expect page -1
-expect mutes 0
-expect mist 50
-# held with nothing done: it stays; empty it, two steps in both bars
-press FX
-wait 500
-release FX
-wait 60
-expect page 0
 shot kopak.png
+tap FX
+wait 60
+expect mutes 1
+tap FX
+wait 60
+expect mutes 0
 press REC
 wait 1000
 release REC
@@ -121,8 +114,31 @@ wait 60
 tapkey 26
 wait 60
 expect kicks 5
-wait 1500
+turn ALGO 1
+wait 60
+expect type 1
+wait 1400
 shot kroky.png
+turn SELECT 1
+wait 60
+expect bank 1
+turn K1 -10
+wait 60
+expect kickfilter 30
+turn SELECT 1
+wait 60
+turn K2 20
+wait 1300
+shot pohyb.png
+turn SELECT 5
+wait 60
+expect bank 4
+turn K4 -4
+wait 60
+expect kicklen 28
+shot smycka.png
+turn SELECT -5
+wait 60
 press ARP
 wait 60
 expect echolayer 0
@@ -133,31 +149,66 @@ expect solo 1
 release SEQ
 wait 60
 expect solo 0
-# to the melody with a tap, and out of it with another
+expect auto 1
 tap EDIT
-wait 1300
+wait 200
 expect page 4
-shot melodie.png
-tap ENV
+turn ALGO 4
 wait 1300
-expect page 2
-shot basa.png
-tap SEL
-wait 60
-expect page 1
-turn K3 6
-wait 60
-shot tikani.png
-tap GLO
-wait 1500
-expect page 5
-tapkey 9
-wait 40
-shot prach.png
-tap GLO
+shot melodie.png
+tap HOME
 wait 60
 expect page -1
+# a tap of SEQ: the autopilot
+tap SEQ
+wait 60
+expect auto 0
+# the whole: echo, chords, scenes
+tap HOME
+wait 60
+expect page 6
+turn K1 1
+wait 60
+expect etime 3
+wait 1300
+shot echo.png
+turn SELECT 3
+wait 60
+expect bank 3
+turn K2 1
+wait 60
+turn K2 4
+wait 60
+expect chordtype 4
+turn K1 3
+wait 60
+expect chordroot 3
+tapkey 9
+wait 60
+expect nch 6
+wait 1300
+shot akordy.png
+turn SELECT 1
+wait 60
+tapkey 2
+wait 2500
+expect scene 1
+tap FX
+wait 60
+expect mutes 1
+tap ENV
+tapkey 4
+wait 2500
+expect scene 2
+tapkey 0
+wait 2500
+expect scene 0
 expect mutes 0
+turn K4 1
+wait 60
+expect chain 1
+wait 1300
+shot sceny.png
 tap SAVE
 wait 400
 expect slots 2
@@ -165,4 +216,10 @@ reboot
 wait 900
 expect kickpitch 40
 expect kicks 5
-expect mine 1
+expect kickfilter 30
+expect chain 1
+expect nch 6
+expect auto 0
+expect chordtype 4
+wait 4500
+shot hlavni.png

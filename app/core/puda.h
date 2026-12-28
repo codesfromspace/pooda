@@ -25,35 +25,56 @@ typedef struct {
     int8_t oct;
     uint32_t seed;
 } pd_slot_t;
-typedef struct { uint8_t lp[NL][4], mine, rsv[3]; } pd_hand_t;   /* each layer's four knobs, 50 is as written; the layers a hand has changed */
-/* 0.1 and 0.2 stored this without h: it stays at the end, so what they saved still loads (pd_store_loaded) */
-typedef struct { uint8_t n, sel, rsv[2]; pd_slot_t s[PD_NSLOT]; pd_hand_t h[PD_NSLOT]; } pd_store_t;
+/* a layer's twenty knobs, five pages of four */
+enum { LK_SND, LK_LEVEL = 3, LK_FILT, LK_RES, LK_DRIVE, LK_PAN, LK_RATE, LK_DEPTH, LK_DEST, LK_SHAPE, LK_ECHO, LK_REV, LK_PUMP, LK_CHANCE, LK_TURN, LK_SHIFT, LK_MORE, LK_LEN, NLK };
+enum { FX_ETIME, FX_EFB, FX_ETONE, FX_ELEVEL, FX_RSIZE, FX_RTONE, FX_RLEVEL, FX_RWIDTH, FX_PUMP, FX_PTIME, FX_FILT, FX_DRIVE, NFX };
+enum { CH_ROOT, CH_TYPE, CH_INV, CH_LEN };   /* CH_TYPE 255: as the song wrote it, CH_INV then says which of its chords */
+enum { SC_MUTE, SC_MIST, SC_FILT, SC_LEN };  /* SC_LEN: 1, 2, 4 .. 32 bars; bit 7: this scene is in use */
+#define PD_NCH 8
+#define PD_NSC 8
+#define PD_NTYPE 13
+#define PD_NSCALE 6
+typedef struct {                             /* all that a song has besides its pattern; saved as it is */
+    uint8_t lp[NL][NLK], type[NL], mine, autop, fx[NFX], ch[PD_NCH][4], nch, sc[PD_NSC][4], cur, chain, scale;
+} pd_more_t;
+typedef struct { uint8_t lp[NL][4], mine, rsv[3]; } pd_hand_t;   /* what 0.3 had in its place */
+/* 0.1 and 0.2 stored this without m, 0.3 with a pd_hand_t for each: what they saved still loads (pd_store_loaded) */
+typedef struct { uint8_t n, sel, rsv[2]; pd_slot_t s[PD_NSLOT]; pd_more_t m[PD_NSLOT]; } pd_store_t;
 void pd_store_loaded(int bytes);             /* after reading it from the flash: what came, < 0 for nothing */
 
 /* sound: commands go through a ring, so the main loop never touches what the audio interrupt works on */
 enum { C_PLAY, C_PAR, C_MUTE, C_LOAD, C_SLOT, C_FRESH, C_ECHO, C_BREAK, C_REC, C_CLEAR, C_OCT, C_KEY, C_STAB, C_SNAP,
        /* one layer: a its number */
-       C_KNOB,                               /* b: knob + 8 * (turn + 64) */
+       C_KNOB,                               /* b: knob + 32 * (turn + 128) */
+       C_TYPE,                               /* b: turn */
        C_PAD,                                /* b: brush 0..10, heard at once, and kept while recording */
        C_STEP,                               /* a + 8 * brush; b: step + 16 * the bars it goes to, a bit each */
        C_WIPE, C_AGAIN,                      /* empty; a new pattern from the machine, which may change it again */
        C_TURN, C_MORE, C_SHIFT,              /* b: steps along; notes more or fewer; notes up, or harder */
-       C_SOLO };                             /* a: layer + 1, 0 off */
+       C_SOLO,                               /* a: layer + 1, 0 off */
+       /* the whole */
+       C_FX, C_CHORD, C_NCH, C_HEAR, C_SCALE,   /* a: which, b: turn; a chord's field: slot * 4 + field; heard: a slot */
+       C_SCENE, C_SCLEN, C_CHAIN, C_AUTO, C_NCMD };
 void pd_init(const pd_store_t *s);
 void pd_render(float *lr, uint32_t n);       /* n <= 256 */
 void pd_send(int cmd, int a, int b);
 void pd_hush(void);
 extern const char *const pd_song_name[PD_NSONG];
-int pd_scale(int song);
+int pd_max(int l, int k);                    /* a layer's knob: the most, and where it starts */
+int pd_def(int l, int k);
+int pd_types(int l);                         /* how many kinds of sound it has */
+int pd_chord(int slot, int8_t *out);         /* the bass root and four notes, from the key; answers which type it is */
+extern const int8_t PD_SCALE[PD_NSCALE][5];
+extern const uint8_t PD_LFO[9], PD_ECHO[7]; /* steps */
 
 typedef struct {                             /* what the screen reads; single bytes and words, written by the sound */
-    volatile uint8_t on, rec, song, step, ci, echo, echo_l, brk, snap, solo, mine;
-    volatile uint8_t lp[NL][4];
+    volatile uint8_t on, rec, song, step, ci, echo, echo_l, brk, snap, solo, next_sc, pos[NL];
+    pd_more_t x;
     volatile uint8_t par[NP], mute[NL], here[NL], pk[NL], lit;
     volatile uint32_t bar;
     volatile int8_t oct;
     pd_pat_t pat;
-    pd_hand_t shot_h;
+    pd_more_t shot_m;
     pd_slot_t shot;                          /* C_SNAP's copy; whole once snap is 1 */
 } pd_view_t;
 extern pd_view_t pv;
@@ -73,7 +94,12 @@ void pu_say(const char *a);
 uint32_t pu_lit_buttons(void);
 uint32_t pu_lit_keys(void);
 int pu_sel(void);
-int pu_page(void);                           /* the layer in hand, -1 for none */
+enum { PG_MAIN = -1, PG_ALL = NL };
+int pu_page(void);                           /* the layer in hand, PG_ALL the whole, PG_MAIN */
+int pu_bank(void);
+const char *pu_enc_label(int e);             /* what an encoder does now, and its value; the last answer only */
+const char *pu_enc_value(int e);
+const char *pu_btn_label(int b);
 /* the screen in three parts, 240 wide, RGB565 high byte first. head and foot answer 0 when nothing changed */
 #define PU_HEAD 22
 #define PU_SCENE 192

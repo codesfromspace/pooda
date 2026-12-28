@@ -10,6 +10,8 @@ node tests/compare.js build/snd
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=undefined $F -o build/snda tests/sound_test.c app/core/sound.c -lm
 build/snda 0 120 build/x.f32 100 100 0
 build/snda 3 30 build/x.f32 100 100
-$CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=undefined $F -o build/hand tests/hand_test.c app/core/sound.c -lm
+$CC -O1 -g -Wno-misleading-indentation -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=undefined $F -o build/hand tests/hand_test.c app/core/sound.c -lm
+build/hand quick
+$CC -O2 $F -Wno-misleading-indentation -o build/hand tests/hand_test.c app/core/sound.c -lm
 build/hand
 rm -f build/x.f32
