@@ -34,7 +34,7 @@ header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;margin-bott
 #kb .w{flex:1;background:var(--key);border-radius:0 0 6px 6px;box-shadow:inset 0 -6px 0 #c9b5aa}
 #kb .b{position:absolute;top:0;height:58%;width:4%;background:#120c0f;border-radius:0 0 5px 5px;box-shadow:inset 0 -5px 0 #3b2d34}
 #kb .lit{background:var(--lamp)}#kb .b.lit{background:#d98f6a}#kb .dn{filter:brightness(.8)}#kb .b.dn{filter:brightness(1.8)}
-@media(max-width:640px){#fm{grid-template-columns:minmax(0,1fr);border-radius:16px}#lcd{width:min(100%,46vh);min-width:230px;margin:auto}.bt button{font-size:13px}#kb{height:104px;gap:2px}.k i{width:46px}.bt.m{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){#sl li{grid-template-columns:minmax(0,1fr) auto;align-items:center}#sl{gap:8px}}@media(max-width:640px){#fm{grid-template-columns:minmax(0,1fr);border-radius:16px}#lcd{width:min(100%,46vh);min-width:230px;margin:auto}.bt button{font-size:13px}#kb{height:104px;gap:2px}.k i{width:46px}.bt.m{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <header><h1>Půda</h1><p>Zaprášený house, který hraje sám a pomalu si zapomíná. Otevři si kteroukoli vrstvu a předělej ji. Tady běží přímo firmware pro FM-1.</p></header>
 <section id="fm" aria-label="Přístroj FM-1">
@@ -48,9 +48,34 @@ dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px}d
 #how p{color:var(--soft);margin-bottom:10px}
 </style>
 <p id="say" role="status">Zkus to: pusť Hrát, klikni na Kopák a pak na bílé klávesy. To jsou jeho kroky. První kolečko listuje stránkami, druhé mění typ zvuku.</p>
+<style>
+#smp{margin-top:clamp(24px,4vw,40px)}#smp>p{color:var(--soft);margin-bottom:14px}
+#sl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,226px),1fr));gap:12px;list-style:none;margin:0;padding:0}
+#sl li{border:1.5px solid color-mix(in srgb,var(--ink) 34%,transparent);border-radius:12px;padding:10px 12px 12px;display:grid;gap:8px;align-content:start}
+.pb.s{padding:6px 9px;font-size:14px}#sl .row{gap:6px}#sl li.full{background:color-mix(in srgb,var(--ink) 9%,transparent)}#sl li.over{border-color:var(--ink);border-style:dashed}
+#sl h3{margin:0;font-size:16px;font-weight:600;display:flex;gap:8px;align-items:baseline}#sl h3 b{color:var(--soft);font-weight:500}#sl h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sl h3 small{margin-left:auto;font-size:14px;font-weight:400;color:var(--soft);white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pb{font:500 15px/1.2 inherit;font-family:inherit;min-height:40px;padding:6px 13px;border-radius:8px;border:1.5px solid color-mix(in srgb,var(--ink) 40%,transparent);background:none;color:inherit;cursor:pointer}.pb:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.pb.main{background:var(--body);border-color:var(--body);color:#f3dc93}:root[data-theme=dark] .pb.main{border-color:var(--lamp)}.pb:disabled{opacity:.5;cursor:default}
+#send{margin-top:16px}#sendsay{flex:1 1 260px;color:var(--soft)}
+dialog{border:0;border-radius:16px;padding:22px;width:min(620px,calc(100vw - 32px));background:light-dark(#e2c6bb,#4a373b);color:var(--ink);font:inherit}dialog::backdrop{background:#170f12a8}
+dialog h2{margin:0 0 12px;overflow-wrap:anywhere}#wave{display:block;width:100%;height:120px;background:var(--body);border-radius:8px;cursor:grab;touch-action:none}
+dialog label{display:grid;grid-template-columns:84px minmax(0,1fr) 64px;gap:12px;align-items:center;margin-top:12px}dialog output{text-align:right;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:#d98f6a}
+fieldset{border:0;padding:0;margin:14px 0 18px}legend{padding:0;margin-bottom:4px}fieldset label{display:inline-flex;gap:8px;margin:0 18px 0 0}
+</style>
+<section id="smp"><h2>Vlastní samply</h2>
+<p>Osm slotů. Vyber zvukový soubor nebo ho na slot přetáhni a vystřihni z něj kousek. Pak otevři vrstvu a kolečkem ALGO dojdi až za Vlastní.</p>
+<ul id="sl"></ul><input type="file" id="pick" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac,.ogg" hidden>
+<div class="row" id="send"><button class="pb main" id="go" hidden>Poslat do FM-1</button><span id="sendsay" role="status"></span></div>
+<dialog id="ed" aria-labelledby="edh"><h2 id="edh"></h2><canvas id="wave" width="1152" height="240" role="img" aria-label="Průběh zvuku s vybraným kouskem"></canvas>
+<label>Začátek<input type="range" id="es" min="0" max="1000" step="1"><output id="eso"></output></label>
+<label>Délka<input type="range" id="el" min="10" max="1000" step="1"><output id="elo"></output></label>
+<fieldset><legend>Kvalita</legend><label><input type="radio" name="dv" value="2" checked>jasnější, do 1,5 s</label><label><input type="radio" name="dv" value="4">tmavší, do 3 s</label></fieldset>
+<div class="row"><button class="pb" id="ep">Poslechnout</button><button class="pb main" id="eo">Uložit do slotu</button><button class="pb" id="ex">Zrušit</button></div></dialog>
+</section>
 <section id="how">
-<div><h2>Otevřená vrstva</h2><dl><dt>Tlačítko vrstvy</dt><dd>otevře ji, další stisk ji ztlumí</dd><dt>Bílé klávesy</dt><dd>šestnáct kroků taktu</dd><dt>Černé klávesy</dt><dd>zahrají zvuk a ten pak kladeš do kroků</dd><dt>SELECT</dt><dd>stránky koleček: Zvuk, Filtr, Pohyb, Prostor, Vzor</dd><dt>ALGO</dt><dd>typ zvuku, pět až osm v každé vrstvě</dd><dt>PRESET</dt><dd>víc nebo míň not</dd><dt>Takt − a +</dt><dd>psát do všech taktů, nebo jen do jednoho</dd><dt>SEQ</dt><dd>drž: sólo</dd></dl></div>
-<div><h2>Celek</h2><p>Tlačítko HOME. SELECT zase listuje stránkami.</p><dl><dt>Autopilot</dt><dd>vypnout a zapnout, paměť, kostka s novým vzorem, houpání</dd><dt>Echo, Sál</dt><dd>čas a návrat ozvěny, velikost a barva dozvuku</dd><dt>Celek</dt><dd>pumpování od kopáku, filtr a zkreslení přes všechno</dd><dt>Akordy</dt><dd>až osm vlastních. Bílé klávesy vybírají, kolečka mění tón, typ, obrat a délku. ALGO počet, PRESET stupnice melodie</dd><dt>Scény</dt><dd>osm. Bílé klávesy přepínají od dalšího taktu, tlačítka vrstev v nich tlumí. Řetěz je přehraje po sobě</dd></dl></div>
+<div><h2>Otevřená vrstva</h2><dl><dt>Tlačítko vrstvy</dt><dd>otevře ji, další stisk ji ztlumí</dd><dt>Bílé klávesy</dt><dd>šestnáct kroků taktu</dd><dt>Černé klávesy</dt><dd>zahrají zvuk a ten pak kladeš do kroků</dd><dt>SELECT</dt><dd>stránky koleček: Zvuk, Oscilátor, Obálka, Filtr, Pohyb, Prostor, Vzor, Kostka</dd><dt>ALGO</dt><dd>typ zvuku: patnáct hotových v každé vrstvě, u melodie osmnáct, pak Vlastní a tvoje samply</dd><dt>Kostka</dt><dd>každé otočení vymyslí nový zvuk nebo vzor. Čtvrté kolečko vrací předchozí</dd><dt>PRESET</dt><dd>víc nebo míň not</dd><dt>Takt − a +</dt><dd>psát do všech taktů, nebo jen do jednoho</dd><dt>SEQ</dt><dd>drž: sólo</dd></dl></div>
+<div><h2>Celek</h2><p>Tlačítko HOME. SELECT zase listuje stránkami.</p><dl><dt>Autopilot</dt><dd>vypnout a zapnout, paměť, kostka s novým vzorem, houpání</dd><dt>Echo, Sál</dt><dd>čas a návrat ozvěny, velikost a barva dozvuku</dd><dt>Celek</dt><dd>pumpování od kopáku, filtr a zkreslení přes všechno</dd><dt>Akordy</dt><dd>až osm vlastních. Bílé klávesy vybírají, kolečka mění tón, typ, obrat a délku. ALGO počet, PRESET stupnice melodie</dd><dt>Scény</dt><dd>osm. Bílé klávesy přepínají od dalšího taktu, tlačítka vrstev v nich tlumí. Řetěz je přehraje po sobě</dd><dt>Samply</dt><dd>osm slotů. Bílé klávesy je pouštějí, třetí kolečko do vybraného nahraje, co Půda právě hraje</dd></dl></div>
 <div><h2>Kdykoli</h2><dl><dt>Nádech</dt><dd>drž: zmizí kopák a basa</dd><dt>Echo</dt><dd>drž: utrhne otevřenou vrstvu do ozvěny, jinak akord</dd><dt>Nahrát</dt><dd>zapisuje, co hraješ. Dlouhý stisk vrstvu smaže</dd><dt>HOME</dt><dd>drž: displej ukáže mapu, co teď dělá který ovladač. Čeho se přitom dotkneš, to vysvětlí</dd></dl><h2 style="margin-top:22px">Na počítači</h2><dl><dt>Mezerník</dt><dd>start a stop</dd><dt>1 až 6, 0</dt><dd>vrstvy, HOME</dd><dt>A–K, Y–čárka</dt><dd>bílé klávesy 1 až 8 a 9 až 16</dd><dt>E, W, R</dt><dd>echo, nádech, nahrát</dd></dl></div>
 </section></main>
 <script src="puda.js"></script>
@@ -70,7 +95,69 @@ function saved(){
   }catch(e){return null}
 }
 const store=saved();
-function got(n){v=n;if(n.store)try{localStorage.setItem('puda.store',B64(n.store))}catch(e){$('say').textContent='Prohlížeč ukládání nedovolil, skladba vydrží jen do zavření stránky.'}paint()}
+
+// ------------------------------------------------------------------ samples: 32 bytes of head, then mu-law at 22050 or 11025 Hz
+let smps=Array(8).fill(null);try{smps=JSON.parse(localStorage.getItem('puda.samples')||'null')?.map(s=>s&&U8(s))||smps}catch(e){}
+let osc=null;try{const s=localStorage.getItem('puda.osc');if(s)osc=U8(s)}catch(e){}
+const keepS=()=>{try{localStorage.setItem('puda.samples',JSON.stringify(smps.map(s=>s&&B64s(s))))}catch(e){$('sendsay').textContent='Prohlížeč samply uložit nedovolil, vydrží do zavření stránky.'}};
+const B64s=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)};
+const sName=d=>{let e=16;while(e<32&&d[e])e++;return new TextDecoder().decode(d.subarray(16,e))},sLen=d=>((d.length-32)*d[12]/44100).toFixed(1).replace('.',',')+' s';
+function putS(i,d){smps[i]=d;keepS();listS();if(port)port(['s',i,d]);else box.sample(i,d)}
+function listS(){
+  $('sl').replaceChildren(...smps.map((d,i)=>{
+    const li=document.createElement('li'),h=document.createElement('h3'),r=document.createElement('div');li.className=d?'full':'';r.className='row';
+    h.innerHTML='<b>'+(i+1)+'</b><span></span><small></small>';h.children[1].textContent=d?sName(d):'prázdný';if(d)h.children[2].textContent=sLen(d);
+    const b=(t,f)=>{const x=document.createElement('button');x.className='pb s';x.textContent=t;x.setAttribute('aria-label',t+', slot '+(i+1));x.onclick=f;r.append(x)};
+    if(d)b('Zahrát',()=>send('t',i));b(d?'Vyměnit':'Vybrat soubor',()=>{$('pick').dataset.i=i;$('pick').value='';$('pick').click()});if(d)b('Smazat',()=>putS(i,null));
+    li.append(h,r);li.ondragover=e=>{e.preventDefault();li.classList.add('over')};li.ondragleave=()=>li.classList.remove('over');li.ondrop=e=>{e.preventDefault();li.classList.remove('over');if(e.dataTransfer.files[0])openS(i,e.dataTransfer.files[0])};
+    return li}));
+  $('go').disabled=!smps.some(Boolean);
+}
+$('pick').onchange=e=>e.target.files[0]&&openS(+e.target.dataset.i,e.target.files[0]);
+let ed=null;const SR=44100,maxS=()=>32736*ed.div/SR,num=x=>x.toFixed(2).replace('.',',')+' s';
+async function openS(i,file){
+  let a;try{a=await new OfflineAudioContext(1,1,SR).decodeAudioData(await file.arrayBuffer())}catch(e){$('sendsay').textContent='Tenhle soubor prohlížeč přečíst neumí: '+file.name;return}
+  const n=a.length,x=new Float32Array(n);for(let c=0;c<a.numberOfChannels;c++){const y=a.getChannelData(c);for(let k=0;k<n;k++)x[k]+=y[k]/a.numberOfChannels}
+  let pk=0;for(const z of x)pk=Math.max(pk,Math.abs(z));if(n<SR*.01||pk<1e-4){$('sendsay').textContent='V tom souboru nic není slyšet: '+file.name;return}
+  let s=0;while(Math.abs(x[s])<pk*.03)s++; // from where it is first heard
+  ed={i,x,pk,name:file.name.replace(/\.[^.]*$/,'').normalize('NFC'),s:Math.max(0,s/SR-.002),len:9,div:2};document.getElementsByName('dv')[0].checked=true;$('sendsay').textContent='';
+  $('edh').textContent=ed.name;$('eo').textContent='Uložit do slotu '+(i+1);fitS();$('ed').showModal();
+}
+function fitS(){const T=ed.x.length/SR;ed.s=Math.max(0,Math.min(ed.s,T-.01));const L=Math.min(maxS(),T-ed.s);ed.l=Math.max(.01,Math.min(ed.len,L));
+  $('es').value=ed.s/T*1000;$('el').value=ed.l/maxS()*1000;$('eso').textContent=num(ed.s);$('elo').textContent=num(ed.l);
+  const c=$('wave').getContext('2d'),W=1152,n=ed.x.length;c.clearRect(0,0,W,240);const a=ed.s/T*W,b=a+Math.max(3,ed.l/T*W);c.fillStyle='#54414a';c.fillRect(a,0,b-a,240);
+  for(let p=0;p<W;p++){let m=0;const u=Math.floor(p*n/W),e=Math.floor((p+1)*n/W),st=Math.max(1,(e-u)>>7);for(let k=u;k<e;k+=st)m=Math.max(m,Math.abs(ed.x[k]));const h=Math.max(1,m/ed.pk*108);c.fillStyle=p>=a&&p<=b?'#f3dc93':'#8d747c';c.fillRect(p,120-h,1,2*h)}}
+$('es').oninput=e=>{ed.s=e.target.value/1000*ed.x.length/SR;fitS()};$('el').oninput=e=>{ed.len=e.target.value/1000*maxS();fitS()};
+document.getElementsByName('dv').forEach(r=>r.onchange=()=>{const full=ed.len>=maxS()-.01;ed.div=+r.value;if(full)ed.len=9;fitS()});
+{const w=$('wave');let on=0;const at=e=>{const b=w.getBoundingClientRect();ed.s=(e.clientX-b.left)/b.width*ed.x.length/SR;fitS()};w.onpointerdown=e=>{on=1;w.setPointerCapture(e.pointerId);at(e)};w.onpointermove=e=>on&&at(e);w.onpointerup=w.onpointercancel=()=>on=0}
+function cutS(){ // the piece at the sample's own rate, low-passed first, as loud as it goes, without clicks at its ends
+  const D=ed.div,n=Math.min(32736,Math.max(64,Math.floor(ed.l*SR/D))),o=new Float32Array(n),H=16*D,h=new Float32Array(2*H+1),at=Math.floor(ed.s*SR);let g=0,pk=0;
+  for(let k=-H;k<=H;k++){const z=k*.92/D*Math.PI;g+=h[k+H]=(k?Math.sin(z)/z:1)*(.5+.5*Math.cos(Math.PI*k/(H+1)))}
+  for(let i=0;i<n;i++){let y=0;for(let k=-H;k<=H;k++)y+=h[k+H]*(ed.x[at+i*D+k]||0);o[i]=y/g;pk=Math.max(pk,Math.abs(o[i]))}
+  const r=SR/D,A=ed.s?r*.001:0,Z=Math.min(n/4,r*.006);for(let i=0;i<n;i++)o[i]*=.95/(pk||1)*Math.min(1,A?i/A:1,(n-1-i)/Z);return o}
+function packS(o){const d=new Uint8Array(32+o.length);d.set(new TextEncoder().encode('PudaSmp1'));new DataView(d.buffer).setUint32(8,o.length,true);d[12]=ed.div;
+  const t=new TextEncoder();let s='';for(const c of ed.name){if(t.encode(s+c).length>16)break;s+=c}d.set(t.encode(s.trim()||'Sampl'),16);
+  o.forEach((x,i)=>{let v=Math.min(32635,Math.abs(x)*32000|0)+132,e=7;const g=x<0?128:0;for(let m=0x4000;e>0&&!(v&m);m>>=1)e--;d[32+i]=~(g|e<<4|v>>e+3&15)&255});return d}
+$('ep').onclick=async()=>{await audio();const o=cutS(),b=ctx.createBuffer(1,o.length,SR/ed.div),s=ctx.createBufferSource();b.copyToChannel(o,0);s.buffer=b;s.connect(ctx.destination);s.start()};
+$('eo').onclick=()=>{putS(ed.i,packS(cutS()));$('ed').close();$('sendsay').textContent='Uloženo do slotu '+(ed.i+1)+'.'};$('ex').onclick=()=>$('ed').close();
+// to the FM-1 over its cable: only the page opened from the disk may (web/puda.html)
+if(typeof FM1==='undefined')$('sendsay').textContent='Tady si samply jen zkoušíš. Do přístroje je pošle soubor puda.html, který si otevřeš v Chromu.';
+else if(!navigator.requestMIDIAccess)$('sendsay').textContent='Do přístroje posílá jen Chrome nebo Edge na počítači.';
+else{$('go').hidden=false;$('go').onclick=async()=>{
+  const say=t=>$('sendsay').textContent=t;$('go').disabled=true;let c;
+  try{
+    say('Hledám FM-1…');let acc;try{acc=await navigator.requestMIDIAccess({sysex:true})}catch(e){say('Chrome potřebuje povolit přístup k MIDI zařízením. Povol ho vlevo od adresy a zkus to znovu.');return}
+    let h,other;for(const f of FM1.pairs(acc).filter(p=>FM1.usualName(p.name)||/puda/i.test(p.name))){
+      try{await f.input.open();await f.output.open?.();c=new FM1.Companion(f.input,f.output,{timeout:1200,tries:2});h=await c.hello();if(h.extras.puda==='1')break;other=h.name}catch(e){}
+      if(c)c.close();c=h=null}
+    if(!c){say(other?'Na přístroji běží '+other+', ne Půda.':'Půdu 0.6 na FM-1 nevidím. Je přístroj zapnutý, připojený kabelem a má v sobě tuhle verzi? Zavři i jiné programy, které ho používají.');return}
+    say('Posílám…');
+    const L=smps.map((d,i)=>[i,d]).filter(x=>x[1]);for(let k=0;k<L.length;k++)await c.write(L[k][0],L[k][1],(a,b)=>say('Posílám slot '+(L[k][0]+1)+': '+Math.round(a/b*100)+' %'));
+    say('Hotovo, v přístroji: '+L.length+(L.length===1?' sampl.':L.length<5?' samply.':' samplů.')+' Prázdné sloty zůstaly, jak byly.');
+  }catch(e){say(e.code==='busy'?'Zastav na přístroji hraní tlačítkem PLAY a pošli to znovu.':'Nepovedlo se to dokončit. Zkontroluj kabel a pošli to znovu.');console.log(e)}
+  finally{if(c)c.close();$('go').disabled=!smps.some(Boolean)}}}
+listS();
+function got(n){v=n;if(n.smp){smps[n.smp.i]=n.smp.d;keepS();listS()}if(n.store)try{localStorage.setItem('puda.store',B64(n.store));localStorage.setItem('puda.osc',B64(n.osc))}catch(e){$('say').textContent='Prohlížeč ukládání nedovolil, skladba vydrží jen do zavření stránky.'}paint()}
 function send(...m){if(port)port(m);else{q.push(m);audio()}}
 async function audio(){
   if(ctx){if(ctx.state!=='running')ctx.resume();return booting}
@@ -81,12 +168,12 @@ async function audio(){
   S(0,'RIFF');w.setUint32(4,36+n,true);S(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,8000,true);w.setUint32(28,8000,true);w.setUint16(32,1,true);w.setUint16(34,8,true);S(36,'data');w.setUint32(40,n,true);for(let i=0;i<n;i++)w.setUint8(44+i,128);
   const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));a.loop=true;a.play().catch(()=>{});
   return booting=(async()=>{
-    try{await ctx.audioWorklet.addModule('puda.js');node=new AudioWorkletNode(ctx,'puda',{outputChannelCount:[2],processorOptions:{store}});node.port.onmessage=e=>got(e.data);port=m=>node.port.postMessage(m)}
+    try{await ctx.audioWorklet.addModule($('core')?'data:text/javascript;charset=utf-8,'+encodeURIComponent($('core').textContent):'puda.js');node=new AudioWorkletNode(ctx,'puda',{outputChannelCount:[2],processorOptions:{store,osc,smp:smps}});node.port.onmessage=e=>got(e.data);port=m=>node.port.postMessage(m)}
     catch(e){node=ctx.createScriptProcessor(1024,0,2);let t=0;node.onaudioprocess=e=>{const o=e.outputBuffer,L=o.getChannelData(0),R=o.getChannelData(1);for(let i=0;i<1024;i+=128)box.sound(L.subarray(i,i+128),R.subarray(i,i+128));t+=1024;got(box.view(t/ctx.sampleRate*1000,true))};port=m=>box.msg(m)}
     node.connect(ctx.destination);window.__node=node;window.__ctx=ctx;q.forEach(port);q=[];
   })();
 }
-const box=new PudaBox(store);
+const box=new PudaBox(store,osc,smps);
 // encoders: a drag, the wheel or the arrows turn them by clicks
 const T=['SELECT','ALGO','PRESET','KNOB 1','KNOB 2','KNOB 3','KNOB 4'],dec=new TextDecoder();
 const EN=T.map((k,i)=>{
@@ -110,7 +197,7 @@ kb.onpointerdown=e=>{kb.setPointerCapture(e.pointerId);hit(down[e.pointerId]=und
 kb.onpointermove=e=>{if(!(e.pointerId in down))return;const b=under(e),o=down[e.pointerId];if(b!==o){off(o);hit(down[e.pointerId]=b)}};
 kb.onpointerup=kb.onpointercancel=e=>{off(down[e.pointerId]);delete down[e.pointerId]};
 const row=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma'],bk={Space:10,KeyE:8,KeyW:9,KeyR:11,Digit0:6};for(let i=1;i<7;i++)bk['Digit'+i]=i-1;const dk={};
-addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const c=e.code;if(row.includes(c))hit(W[row.indexOf(c)]);else if(c in bk){e.preventDefault();dk[c]=1;press(bk[c],1)}});
+addEventListener('keydown',e=>{if(e.target.closest?.('#smp')||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const c=e.code;if(row.includes(c))hit(W[row.indexOf(c)]);else if(c in bk){e.preventDefault();dk[c]=1;press(bk[c],1)}});
 addEventListener('keyup',e=>{const c=e.code;if(row.includes(c))off(W[row.indexOf(c)]);else if(dk[c]){dk[c]=0;press(bk[c],0)}});
 addEventListener('blur',()=>{for(const c in dk)if(dk[c]){dk[c]=0;press(bk[c],0)}});
 const G=$('lcd').getContext('2d'),sm=document.createElement('canvas');sm.width=sm.height=240;G.imageSmoothingEnabled=false;

@@ -133,7 +133,11 @@ for chip in ("p25q80", "uc25hq80"):
         q = level(r["pcm"], (at + 1000) / 1000) if r else (0, 0)
         check(q[1] > .02, f"it plays on: rms {q[1]:.3f}")
         raw = open(f, "rb").read()
-        check(raw.count(b"PudaSmp1") >= 2, "the sample is in the flash (and the magic in the program)")
+        at_ = [m.start() for m in re.finditer(b"PudaSmp1", raw)]
+        good = [a for a in at_ if raw[a + 8:a + 12] == (32736).to_bytes(4, "little")]
+        check(len(good) == 1, f"the sample is whole in the flash: {[hex(a) for a in at_]} in {len(raw):#x} B")
+        body = raw[good[0] + 32:good[0] + 32768] if good else b""
+        check(len(set(body)) > 60 and body.count(0xFF) < 8000, f"and it is sound: {len(set(body))} different bytes")
         s = screen("100:pot:1023,900:HOME,1000:HOME^,1200:e0:-1", 3200, chip, f, f"app/build/screens/sample-{chip}.ppm")
         check(len(s) == 240, "the samples' page after the power cycle")
 screen(all_on, at + 3000, keep="app/build/screens/hand.ppm")
