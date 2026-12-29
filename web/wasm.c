@@ -18,6 +18,8 @@ uint8_t *X(w_smp)(int i) { return slots[i]; }          /* a sample's bytes: writ
 int X(w_smp_set)(int i) { return pd_smp_set(i, slots[i]); }
 pd_osc_t *X(w_osc)(void) { return &pd_osc; }
 int X(w_osc_size)(void) { return (int)sizeof pd_osc; }
+pd_mot_t *X(w_mot)(void) { return &pd_mot; }
+int X(w_mot_size)(void) { return (int)sizeof pd_mot; }
 void X(w_start)(int bytes) { pd_store_loaded(bytes); pd_init(&pd_store); pu_init(); }
 void X(w_button)(int b, int down, int ms) { pu_button(b, down, (uint32_t)ms); }
 void X(w_key)(int k) { pu_key(k); }

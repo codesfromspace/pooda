@@ -14,6 +14,7 @@ int main(void)
         for (e = 0; e < E_N; e++) { n++; fits(&F_head, pu_enc_label(e), e < E_K1 ? 112 : 160, "label"); if (e >= E_K1) fits(&F_small, pu_enc_label(e), 59, "foot"); fits(&F_small, about(e), 228, "about"); }
         for (e = 0; e < K_NB; e++) { n++; if (e < 12) fits(&F_small, pu_btn_label(e), 40, "button"); fits(&F_small, about(E_N + e), 228, "about"); }
     }
+    pv.fz = 1; for (e = 0; e < 4; e++) { n++; fits(&F_small, kname(e), 59, "foot"); fits(&F_small, about(E_K1 + e), 228, "about"); for (i = 0; i < 7; i++) { int lo, hi, mid; char b[32]; pv.fzk[e] = (uint8_t)(e == 3 ? i * 16 : i < 6 || !e ? i : 5); value(e, &lo, &hi, &mid, b); fits(&F_head, b, 206, "value"); } } pv.fz = 0;
     pd_smp[0].len = 100; for (e = 0; e < NL; e++) { pv.x.type[e] = (uint8_t)(pd_own(e) + 1); u.open = e; u.bank[0] = Z_OSC; for (i = 0; i < 4; i++) { fits(&F_small, kname(i), 59, "foot"); fits(&F_small, about(E_K1 + i), 228, "about"); } }
     for (e = 0; e < NL; e++) for (i = 0; i <= pd_own(e); i++) fits(&F_small, tname(e, i), 74, "type");
     for (i = 0; i < NZ; i++) { fits(&F_small, BN[0][i], 78, "page"); fits(&F_small, BN[1][i], 78, "page"); }

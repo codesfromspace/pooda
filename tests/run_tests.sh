@@ -14,6 +14,8 @@ $CC -O1 -g -Wno-misleading-indentation -fsanitize=address,undefined -fno-sanitiz
 build/hand quick
 $CC -O2 $F -Wno-misleading-indentation -o build/hand tests/hand_test.c app/core/sound.c -lm
 build/hand
+$CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=undefined $F -o build/hold tests/hold_test.c app/core/sound.c -lm
+build/hold
 $CC -O1 $F -o build/words tests/words_test.c -lm
 build/words
 rm -f build/x.f32

@@ -52,6 +52,8 @@ void app_init(void)
     int i;
     if (plat_store_load(OBJ_OSC, &pd_osc, sizeof pd_osc) != (int)sizeof pd_osc)
         memset(&pd_osc, 0, sizeof pd_osc);
+    if (plat_store_load(OBJ_MOT, &pd_mot, sizeof pd_mot) != (int)sizeof pd_mot)
+        memset(&pd_mot, 0, sizeof pd_mot);
     for (i = 0; i < PD_NSMP; i++)
         pd_smp_set(i, plat_data(SMP_FLASH + (uint32_t)i * PD_SMPB));
     pd_store_loaded(plat_store_load(OBJ_SETTINGS, &pd_store, sizeof pd_store));
@@ -99,7 +101,7 @@ static void input(void)
     held.buttons = btn;
     pu_tick(ms);
     if (pu_want_save())
-        pu_saved(plat_store_save(OBJ_OSC, &pd_osc, sizeof pd_osc) == 0 && plat_store_save(OBJ_SETTINGS, &pd_store, sizeof pd_store) == 0);
+        pu_saved(plat_store_save(OBJ_OSC, &pd_osc, sizeof pd_osc) == 0 && plat_store_save(OBJ_MOT, &pd_mot, sizeof pd_mot) == 0 && plat_store_save(OBJ_SETTINGS, &pd_store, sizeof pd_store) == 0);
     {                                        /* a sample the panel asks for: a sector a pass, so the screen goes on */
         static int slot, off;
         if (!slot) { slot = pu_want_smp(); off = -1; }
@@ -159,6 +161,9 @@ int app_expect(const char *what, int *got)   /* the simulator's checks */
     else if (!strcmp(what, "kickfilter")) *got = pv.x.lp[L_KICK][LK_FILT];
     else if (!strcmp(what, "kicklen")) *got = pv.x.lp[L_KICK][LK_LEN];
     else if (!strcmp(what, "etime")) *got = pv.x.fx[FX_ETIME];
+    else if (!strcmp(what, "frozen")) *got = pv.fz;
+    else if (!strcmp(what, "ways")) { int i; for (*got = i = 0; i < PD_NMOT; i++) *got += pv.mot[i].bars != 0; }
+    else if (!strcmp(what, "way1")) *got = pv.mot[0].bars;
     else if (!strcmp(what, "smp1")) *got = (int)pd_smp[0].len;
     else if (!strcmp(what, "smp3")) *got = (int)pd_smp[2].len;
     else if (!strcmp(what, "wave")) *got = pv.os[pu_page() >= 0 && pu_page() < NL ? pu_page() : 0][0];

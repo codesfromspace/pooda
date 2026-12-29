@@ -2,7 +2,7 @@
 
 Zaprášený, houpavý house pro kapesní syntezátor M-VAVE FM-1. Hraje sám, pomalu si zapomíná a dá se do něj sahat.
 
-**Stav: 0.6, zatím jen v emulátoru. Verze 0.1 běží na skutečném FM-1 (od 26. prosince 2026).**
+**Stav: 0.7, zatím jen v emulátoru. Verze 0.1 běží na skutečném FM-1 (od 26. prosince 2026).**
 
 ## Mapa
 
@@ -14,7 +14,7 @@ SELECT, ALGO, PRESET: tempo, tónina, skladba (24 hotových a až 6 vlastních).
 
 ## Otevřená vrstva (FX až GLO)
 
-Tlačítko vrstvu otevře, další stisk ji ztlumí, HOME se vrátí. Bílé klávesy jsou šestnáct kroků taktu, černé zahrají zvuk a vyberou, co se do kroků klade. OCT− a OCT+: psát do všech taktů, nebo jen do jednoho. ALGO: typ zvuku, patnáct hotových v každé vrstvě (u melodie osmnáct), za nimi Vlastní a samply. PRESET: víc a míň not. SELECT listuje stránkami koleček:
+Tlačítko vrstvu otevře, další stisk ji ztlumí, HOME se vrátí. Bílé klávesy jsou šestnáct kroků taktu, černé zahrají zvuk a vyberou, co se do kroků klade. OCT−: psát do všech taktů, nebo jen do jednoho. ALGO: typ zvuku, patnáct hotových v každé vrstvě (u melodie osmnáct), za nimi Vlastní a samply. PRESET: víc a míň not. SELECT listuje stránkami koleček:
 
 | Stránka | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
@@ -48,9 +48,20 @@ Osm slotů, v každém až 1,5 s (22 kHz) nebo 3 s (11 kHz) mono.
 | --- | --- |
 | SEQ | drž: zmizí kopák a basa, s otevřenou vrstvou sólo. |
 | ARP | drž: otevřená vrstva (jinak akord) jde do echa |
-| REC | nahrává klávesy, dlouhý stisk vrstvu smaže |
+| REC | ťuknutí: nahrává klávesy, drž: záznam pohybu (níže) |
+| OCT+ | drž: zmrazení (níže) |
 | HOME | ťuknutí: Celek nebo zpět, drž: mapa |
 | SAVE | uloží jako Moje 1 až 6; na vlastní skladbě ji přepíše |
+
+## Pohyb koleček
+
+Drž REC a toč kolečkem. Po puštění se pohyb opakuje po 1, 2, 4 nebo 8 taktech, podle toho, jak dlouho trval. Kolečko, které se samo hýbe, má dole růžový proužek; když ho otočíš, pohyb skončí. Najednou se jich vejde osm, až čtyři v jednom záznamu, a ukládají se se skladbou. Nahrát jde vše, co má plynulou hodnotu: zvuk vrstev, filtry, echo, dozvuk, Prach, Houpání i Mlha.
+
+REC a tlačítko vrstvy: smaže její noty. REC a HOME: zruší všechny pohyby.
+
+## Zmrazení
+
+Drž OCT+ a poslední takt se zacyklí. KNOB 1 délka (sama se krátí, nebo pevně 1 takt až 1/32), KNOB 2 rozpad, KNOB 3 rychlost (i pozpátku), KNOB 4 filtr. Skladba pod tím neslyšně běží dál a po puštění je tam, kde by byla. Můžeš v ní zatím tlumit vrstvy nebo přepnout na jinou. Zmrazený zvuk je z poloviční vzorkovací frekvence, takže trochu tmavší.
 
 MIDI zatím nepřijímá ani neposílá.
 

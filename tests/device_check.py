@@ -110,8 +110,9 @@ for b, algo in (("FX", 6), ("SEL", 10), ("ENV", 11), ("LFO", 9), ("EDIT", 12), (
     first = False
 all_on = "300:pot:1023,1500:PLAY,1600:PLAY^," + ",".join(k) + f",{at}:HOME,{at + 60}:HOME^,{at + 200}:HOME,{at + 260}:HOME^,{at + 320}:SEQ,{at + 380}:SEQ^," + ",".join(f"{at + 600 + 150 * i}:n{(i * 7) % 27},{at + 670 + 150 * i}:n{(i * 7) % 27}^" for i in range(50))
 limit = None
+cold = f",{at + 2500}:OCTUP,{at + 6000}:OCTUP^"      # and the freeze held over it
 for mhz in (360, 300, 240, 192):
-    r = bench(all_on, at + 9000, mhz=mhz)
+    r = bench(all_on + cold, at + 9000, mhz=mhz)
     l = late(r["pcm"]) if r else -1
     print(f"        {mhz} MHz: {l} audio blocks late", flush=True)
     if l == 0:
@@ -140,7 +141,16 @@ for chip in ("p25q80", "uc25hq80"):
         check(len(set(body)) > 60 and body.count(0xFF) < 8000, f"and it is sound: {len(set(body))} different bytes")
         s = screen("100:pot:1023,900:HOME,1000:HOME^,1200:e0:-1", 3200, chip, f, f"app/build/screens/sample-{chip}.ppm")
         check(len(s) == 240, "the samples' page after the power cycle")
-screen(all_on, at + 3000, keep="app/build/screens/hand.ppm")
+s = screen(all_on + cold, at + 5000, keep="app/build/screens/hand.ppm")
+check(len(s) == 240 and s[3][2] > s[3][0], "the screen is cold while the freeze is held")
+print("== a knob's way, taken with REC held, saved, and there after the power cycle")
+with tempfile.TemporaryDirectory() as d:
+    f = d + "/flash.bin"
+    keys = "300:pot:1023,1500:PLAY,1600:PLAY^,4000:REC,4300:e2:+4,4700:e2:+4,5100:e2:+4,5500:REC^,6200:SAVE,6300:SAVE^"
+    bench(keys, 8500, flash=f)
+    raw = open(f, "rb").read()[0xD8000:0xDA000]
+    check(any(raw[i:i + 2] in (b"\xc2\x01", b"\xc2\x02") for i in range(80)) or any(raw[i:i + 2] in (b"\xc2\x01", b"\xc2\x02") for i in range(4096, 4176)), f"the way is in the flash: {raw[:24].hex()} {raw[4096:4120].hex()}")
+    screen("100:pot:1023", 5500, "p25q80", f, "app/build/screens/ways.ppm")
 s = screen("300:pot:1023,1500:PLAY,1600:PLAY^", 12000, keep="app/build/screens/playing.ppm")
 check(len(s) == 240, "the screen while it plays")
 print(f"{fails} FAILED" if fails else "ALL PASS")

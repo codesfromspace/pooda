@@ -36,11 +36,15 @@ expect brk 1
 release SEQ
 wait 60
 expect brk 0
-# the melody: emptied with a long REC, played on the keys, kept
+# the melody: emptied with REC held and its button, played on the keys, kept
 press REC
-wait 1000
+wait 500
+shot rec.png
+tap EDIT
+wait 60
 release REC
 wait 60
+expect page -1
 expect notes 0
 expect rec 0
 tap REC
@@ -59,7 +63,7 @@ tap SAVE
 wait 400
 expect slots 1
 expect sel 24
-expect store_writes 2
+expect store_writes 3
 shot ulozeno.png
 reboot
 wait 900
@@ -99,9 +103,12 @@ tap FX
 wait 60
 expect mutes 0
 press REC
-wait 1000
+wait 100
+tap FX
+wait 60
 release REC
 wait 60
+expect mutes 0
 expect kicks 0
 expect mine 1
 tapkey 0
@@ -109,7 +116,7 @@ wait 60
 tapkey 14
 wait 60
 expect kicks 4
-tap OCT+
+tap OCT-
 wait 60
 tapkey 26
 wait 60
@@ -305,6 +312,49 @@ wait 1300
 shot sampl_vrstva.png
 tap HOME
 wait 60
+# a knob's way, taken with REC held; then the freeze, and a song under it
+tap EDIT
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+expect bank 3
+press REC
+wait 100
+turn K1 -3
+wait 300
+turn K1 -3
+wait 300
+turn K1 -3
+wait 200
+shot pohyb_rec.png
+wait 200
+release REC
+wait 60
+expect ways 1
+expect way1 1
+expect rec 0
+shot pohyb_smycka.png
+wait 2000
+press OCT+
+wait 60
+expect frozen 1
+shot zmrazeno.png
+turn K2 10
+wait 60
+shot rozpad.png
+wait 1500
+shot zmrazeno2.png
+tap HOME
+wait 600
+shot zmrazeno3.png
+release OCT+
+wait 100
+expect frozen 0
+expect ways 1
+wait 600
+shot pohyby_hlavni.png
 tap SAVE
 wait 400
 expect slots 2
@@ -318,9 +368,19 @@ expect nch 6
 expect auto 0
 expect chordtype 4
 expect smp3 32736
+expect ways 1
 tap EDIT
 wait 60
 expect type 21
+press REC
+wait 60
+tap HOME
+wait 60
+release REC
+wait 60
+expect page 4
+expect ways 0
+expect rec 0
 tap HOME
 wait 4500
 shot hlavni.png

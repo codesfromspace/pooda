@@ -42,6 +42,17 @@ int pd_nleg(int l);                          /* a layer's sounds: built in, PD_N
 int pd_own(int l);
 int pd_type_next(int l, int d);
 typedef struct { uint8_t gen, rsv[3], os[PD_NSLOT][NL][NOS]; } pd_osc_t;     /* the oscillators of the saved songs: an object of its own */
+/* a knob's way, recorded: 64 points along 1, 2, 4 or 8 bars, over and over. id: a layer * 32 + its knob, or MOT_PAR + .., MOT_FX + .. */
+#define PD_NMOT 8
+#define PD_MPT 64
+enum { MOT_PAR = 192, MOT_FX = 200 };
+typedef struct { uint8_t id, bars, pt[PD_MPT]; } pd_way_t;                   /* bars 0: none */
+typedef struct { uint8_t gen, rsv[3]; pd_way_t m[PD_NSLOT][PD_NMOT]; } pd_mot_t;     /* those of the saved songs: an object of its own */
+int pd_mot_ok(int id);                       /* 1: that knob's way can be recorded */
+/* the bar that just was, held: its four knobs. FZ_LEN 0 shortens by itself, then a bar, 1/2 .. 1/32 */
+enum { FZ_LEN, FZ_ROT, FZ_SPEED, FZ_FILT, NFZ };
+#define FZ_NLEN 7
+#define FZ_NSPEED 6
 enum { FX_ETIME, FX_EFB, FX_ETONE, FX_ELEVEL, FX_RSIZE, FX_RTONE, FX_RLEVEL, FX_RWIDTH, FX_PUMP, FX_PTIME, FX_FILT, FX_DRIVE, NFX };
 enum { CH_ROOT, CH_TYPE, CH_INV, CH_LEN };   /* CH_TYPE 255: as the song wrote it, CH_INV then says which of its chords */
 enum { SC_MUTE, SC_MIST, SC_FILT, SC_LEN };  /* SC_LEN: 1, 2, 4 .. 32 bars; bit 7: this scene is in use */
@@ -71,6 +82,8 @@ enum { C_PLAY, C_PAR, C_MUTE, C_LOAD, C_SLOT, C_FRESH, C_ECHO, C_BREAK, C_REC, C
        C_FX, C_CHORD, C_NCH, C_HEAR, C_SCALE,   /* a: which, b: turn; a chord's field: slot * 4 + field; heard: a slot */
        C_SCENE, C_SCLEN, C_CHAIN, C_AUTO,
        C_TRY,                                /* a: a sample, heard */
+       C_MREC, C_MCLR,                       /* a: 1 what the knobs do from now on is taken, 0 it goes round; none of it any more */
+       C_FREEZE, C_FZK,                      /* a: 1 hold, 0 let go; a: one of its knobs, b: turn */
        C_SREC, C_NCMD };                     /* a: slot, -1 stops; b: what (0 all, 1.. a layer) + 8 where at a quarter of the rate */
 void pd_init(const pd_store_t *s);
 void pd_render(float *lr, uint32_t n);       /* n <= 256 */
@@ -95,11 +108,15 @@ typedef struct {                             /* what the screen reads; single by
     pd_pat_t pat;
     pd_more_t shot_m;
     uint8_t shot_o[NL][NOS];
+    pd_way_t mot[PD_NMOT];
+    volatile uint8_t mrec, mdone, fz, fzk[NFZ];      /* mdone: the bars of what was just taken, 255 there was no room */
     pd_slot_t shot;                          /* C_SNAP's copy; whole once snap is 1 */
 } pd_view_t;
 extern pd_view_t pv;
 extern pd_store_t pd_store;
 extern pd_osc_t pd_osc;
+extern pd_mot_t pd_mot;
+extern pd_way_t pd_shot_mot[PD_NMOT];        /* C_SNAP's */
 
 /* panel, in plat.h's order */
 enum { K_FX, K_SEL, K_ENV, K_LFO, K_EDIT, K_GLO, K_HOME, K_SAVE, K_ARP, K_SEQ, K_PLAY, K_REC, K_OCTDN, K_OCTUP, K_NB };

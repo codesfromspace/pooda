@@ -77,6 +77,8 @@ static const uint8_t SDEF[NOS] = {0, 100, 50, 0, 0, 100, 50, 50};
 static const float RATIO[17] = {.25f, .5f, 1.f, 1.f, 1.5f, 2.f, 2.5f, 3.f, 3.5f, 4.f, 5.f, 5.41f, 6.27f, 7.f, 8.6f, 11.3f, 14.1f};
 volatile struct pd_smp pd_smp[PD_NSMP];
 uint8_t pd_recbuf[PD_SMPB] POOL;
+pd_mot_t pd_mot POOL;
+pd_way_t pd_shot_mot[PD_NMOT] POOL;
 pd_osc_t pd_osc;
 static float mulaw[256];
 int pd_smp_set(int i, const uint8_t *at)
@@ -153,6 +155,7 @@ static struct {
     struct { uint8_t type, os[NOS], lp[16]; } hist[8]; int hn, hi, hl;      /* the dice's last throws, of layer hl */
     float ra; int rk, rn, rsrc, rdiv;
     float dk[NL], echo_len;
+    uint32_t bar_at;                         /* when this bar began */
     int cbar;                                /* bars since the chord began */
     int scbar;                               /* and the scene */
 } s;
@@ -366,6 +369,7 @@ static void tick(void)
     int st = s.step, i, k, key = pv.par[P_KEY];
     float lo = (float)(pv.par[P_SWING] - 50) * .04f;
 #define J (noise() * .5f + .5f)
+    if (st % 16 == 0) s.bar_at = s.now;
     if (st % 16 == 0 && pv.srec == 1) pv.srec = 2;
     if (st % 16 == 0) {                      /* a new bar: the chord, the scene, the machine's own ideas */
         if (st) {
@@ -420,12 +424,13 @@ static void fire(int t, int a, int b, int c)
     else if (t == EV_STAB) { tune(&s.st); s.st.hold = (int)(SR * .05f * kn(L_CHORD, 1, 2.f)); s.st.v = v * s.g->stab; s.st.fe = 1.f; pv.pk[L_CHORD] = 1; }
     else note(a, (float)b * (1.f / 255.f));
 }
+static void fz_empty(void);
 static void rewind_(void)
 {
     int i;
     s.step = 0; s.bar = 0; s.next = 200.f; s.since = 0; pv.step = 0; pv.bar = 0; pv.ci = 0; s.cbar = s.scbar = 0; pv.next_sc = 0; for (i = 0; i < NL; i++) pv.pos[i] = 0;
     for (i = 0; i < NEV; i++) s.ev[i].use = 0;
-    pv.solo = 0;
+    pv.solo = 0; s.bar_at = s.now; fz_empty();
 }
 static void more_default(pd_more_t *x, int song)      /* everything where the song has it */
 {
@@ -436,6 +441,81 @@ static void more_default(pd_more_t *x, int song)      /* everything where the so
     for (k = 0; k < PD_NCH; k++) { x->ch[k][CH_TYPE] = 255; x->ch[k][CH_INV] = (uint8_t)(k % g->n); x->ch[k][CH_LEN] = g->bars; x->sc[k][SC_LEN] = 3; }
     x->type[L_MEL] = g->tone; x->nch = g->n; x->scale = g->scale; x->autop = 1;
 }
+/* ------------------------------------------------- the knobs' own ways --- */
+#define MTMP 4                               /* so many at once, up to eight bars, a value each quarter of a step */
+#define MLEN 512
+static uint8_t mtmp[MTMP][MLEN] POOL;
+static struct { int n, id[MTMP], q0, at; } mr;       /* q0: where in the song the first turn was, at: how far it is filled */
+int pd_mot_ok(int id)
+{
+    int k = id & 31;
+    if (id < 0) return 0;
+    if (id < MOT_PAR) return k <= LK_CHANCE || (k >= LK_OSC && k < NLX);
+    if (id < MOT_FX) { k = id - MOT_PAR; return k == P_DUST || k == P_SWING || k == P_MIST; }
+    return id < MOT_FX + NFX;
+}
+static uint8_t *mot_at(int id) { return id >= MOT_FX ? &pv.x.fx[id - MOT_FX] : id >= MOT_PAR ? (uint8_t *)&pv.par[id - MOT_PAR] : (id & 31) >= LK_OSC ? &pv.os[id >> 5][(id & 31) - LK_OSC] : &pv.x.lp[id >> 5][id & 31]; }
+static int mot_lim(int id, int v)
+{
+    if (id >= MOT_FX) return lim(v, 0, id == MOT_FX + FX_ETIME ? 6 : 100);
+    if (id >= MOT_PAR) return lim(v, PMIN[id - MOT_PAR], PMAX[id - MOT_PAR]);
+    return lim(v, 0, (id & 31) >= LK_OSC ? 100 : pd_max(id >> 5, id & 31));
+}
+static float mot_pos(void) { float f = 1.f - s.next / s.sd; f = f < 0 ? 0 : f > .999f ? .999f : f; return 4.f * ((float)(s.step > 0 ? (s.step - 1) & 1023 : 0) + (s.step > 0 ? f : 0)); }      /* in quarters of a step, round eight times eight bars */
+static void mot_hand(int id)                 /* before a hand turns it: its way ends here, or is taken from here on */
+{
+    int i;
+    if (!pd_mot_ok(id)) return;
+    for (i = 0; i < PD_NMOT; i++) if (pv.mot[i].bars && pv.mot[i].id == id) { pv.mot[i].bars = 0; if (!pv.mrec) pv.mdone = 254; }
+    if (!pv.mrec || !pv.on) return;
+    for (i = 0; i < mr.n; i++) if (mr.id[i] == id) return;
+    if (mr.n >= MTMP) return;
+    if (!mr.n) { mr.q0 = (int)mot_pos(); mr.at = 0; }
+    if (mr.at < MLEN) memset(mtmp[mr.n], *mot_at(id), (unsigned)mr.at + 1u);
+    else return;
+    mr.id[mr.n++] = id;
+}
+static void mot_end(void)
+{
+    int bars = 1, i, j, t, n = mr.at + 1;
+    pv.mrec = 0;
+    if (!mr.n) return;
+    if (n > MLEN) n = MLEN;
+    while (bars < 8 && n > 64 * bars + 8) bars *= 2;     /* a little over a bar is a bar */
+    pv.mdone = (uint8_t)bars;
+    for (t = 0; t < mr.n; t++) {
+        for (i = 0; i < PD_NMOT && pv.mot[i].bars; i++) ;
+        if (i == PD_NMOT) { pv.mdone = 255; break; }
+        for (j = 0; j < PD_MPT; j++) { int q = (j * bars - mr.q0) & (64 * bars - 1); pv.mot[i].pt[j] = mtmp[t][q < n ? q : n - 1]; }
+        pv.mot[i].id = (uint8_t)mr.id[t]; pv.mot[i].bars = (uint8_t)bars;
+    }
+    mr.n = 0;
+}
+static void mot_run(void)                    /* every block */
+{
+    float p = mot_pos(); int i;
+    if (!pv.on) return;
+    if (pv.mrec && mr.n) {
+        int q = ((int)p - mr.q0) & 4095, t;
+        if (q > 2048) q = mr.at;             /* never back */
+        for (; mr.at < q && mr.at < MLEN - 1; ) { mr.at++; for (t = 0; t < mr.n; t++) mtmp[t][mr.at] = *mot_at(mr.id[t]); }
+        for (t = 0; t < mr.n; t++) mtmp[t][mr.at] = *mot_at(mr.id[t]);
+        if (q >= MLEN) mot_end();            /* eight bars are all there is room for */
+    }
+    for (i = 0; i < PD_NMOT; i++) if (pv.mot[i].bars) {
+        const pd_way_t *m = &pv.mot[i]; float x = p / (float)m->bars; int j = (int)x; x -= (float)j;
+        *mot_at(m->id) = (uint8_t)(int)((float)m->pt[j & 63] * (1.f - x) + (float)m->pt[(j + 1) & 63] * x + .5f);
+    }
+}
+static void mot_check(void)                  /* whatever the flash held */
+{
+    int i, j;
+    for (i = 0; i < PD_NMOT; i++) {
+        pd_way_t *m = &pv.mot[i];
+        if ((m->bars != 1 && m->bars != 2 && m->bars != 4 && m->bars != 8) || !pd_mot_ok(m->id)) { m->bars = 0; continue; }
+        for (j = 0; j < PD_MPT; j++) m->pt[j] = (uint8_t)mot_lim(m->id, m->pt[j]);
+    }
+}
 static void load(int i)
 {
     int k;
@@ -445,6 +525,8 @@ static void load(int i)
     more_default(&pv.x, i);
     for (k = 0; k < NL; k++) memcpy(pv.os[k], GEN[k][0], NOS);
     pv.wild = 60; s.hn = s.hi = 0;
+    for (k = 0; k < PD_NMOT; k++) pv.mot[k].bars = 0;
+    mr.n = 0; pv.mrec = 0;
     fresh(s.g->seed);
     rewind_();
 }
@@ -639,12 +721,115 @@ static void history(int l, int d)
     pv.x.type[l] = s.hist[to & 7].type; memcpy(pv.os[l], s.hist[to & 7].os, NOS); memcpy(pv.x.lp[l], s.hist[to & 7].lp, 16);
 }
 
+/* ----------------------------------------------------------- the freeze --- */
+static inline float svf(float *z, float x, float k, float a1, float a2, float a3, float hi);
+static void coef(float hz_, float res, float *k, float *a1, float *a2, float *a3);
+/* What was heard goes round a tape, the middle at half the rate and the sides at a quarter (slower where the tempo needs
+ * more tape). Held, the tape stands: the song goes on below, unheard, and what sounds is a piece of the last bar, on
+ * the song's own grid; let go, the song is where it would have been. */
+#define FZN 50176
+static uint8_t fzm[FZN];                     /* the sides lie in pd_recbuf: a sample and a freeze never happen at once */
+typedef char fz_sides_fit[FZN / 2 <= PD_SMPB ? 1 : -1];
+static struct {
+    uint8_t on, div; int w, fill, k; float am, as, sa;      /* on: the tape stands, until it has faded out too */
+    float bar, s0, run, t;                   /* on the tape: a bar's length, how far into its bar it stopped, how far the song is now, bars held */
+    int n, c; float L, base, ph, rp, sp;     /* the piece: 1 / 2^n of a bar, from base; in it by the clock, and where it reads */
+    float xp, x, g, gate, gt, sl[4], lc, z[2][2], fk, a1, a2, a3, hi; int filt; uint32_t rng;
+} fz;
+static const float FZS[FZ_NSPEED] = {-1.f, .5f, .75f, 1.f, 1.5f, 2.f};
+static void fz_empty(void) { if (!fz.on) { fz.fill = 0; fz.k = 0; fz.am = fz.as = fz.sa = 0; } }
+static void fz_in(float l, float r)
+{
+    float q;
+    fz.am += l + r; fz.as += l - r;
+    if (++fz.k < fz.div) return;
+    q = .5f / (float)fz.div; fz.k = 0;
+    fzm[fz.w] = enc(fz.am * q); fz.sa += fz.as * q; fz.am = fz.as = 0;
+    if (fz.w & 1) { pd_recbuf[fz.w >> 1] = enc(fz.sa * .5f); fz.sa = 0; }
+    if (++fz.w >= FZN) fz.w = 0;
+    if (fz.fill < FZN) fz.fill++;
+}
+static float fmod_(float x, float m) { x -= m * (float)(int)(x / m); return x < 0 ? x + m : x; }
+static void fz_rd(float p, float *m, float *d)
+{
+    int i, j; float f;
+    while (p < 0) p += (float)FZN;
+    while (p >= (float)FZN) p -= (float)FZN;
+    i = (int)p; f = p - (float)i; j = i + 1 < FZN ? i + 1 : 0; *m = mulaw[fzm[i]] * (1.f - f) + mulaw[fzm[j]] * f;
+    p *= .5f; i = (int)p; f = p - (float)i; j = i + 1 < FZN / 2 ? i + 1 : 0; *d = mulaw[pd_recbuf[i]] * (1.f - f) + mulaw[pd_recbuf[j]] * f;
+}
+static void fz_jump(void) { fz.xp = fz.base + fz.rp; fz.x = 1.f; }       /* the old place goes on for 2 ms, fading */
+static void fz_piece(int n)                  /* the last whole one: shorter than a beat, the one a beat begins with */
+{
+    float L, d, u, pre = .002f * SR / (float)fz.div; int whole = 1;
+    for (;; n++) {
+        L = fz.bar / (float)(1 << n);
+        if (n >= 5 || L < (float)fz.fill - 4.f) break;
+    }
+    d = L;
+    if (n > 0) { u = n > 2 ? fz.bar * .25f : L; d = fmod_(fz.s0, u); while (d < L) d += u; d += pre; if (d < (float)fz.fill - 4.f) whole = 0; else d = L; }
+    fz.n = n; fz.L = L; fz.base = (float)fz.w - d; if (fz.base < 0) fz.base += (float)FZN;
+    fz.ph = fmod_(whole ? fz.run - fz.s0 + 2.f * fz.bar : fz.run, L);
+    fz.rp = fz.sp < 0 ? L - 1.f - fz.ph : fmod_(fz.ph * fz.sp, L); if (fz.rp < 0) fz.rp = 0;
+}
+static int fz_want(void)
+{
+    static const float AT[4] = {1.f, 1.5f, 2.f, 1e9f};
+    int k = pv.fzk[FZ_LEN];
+    if (k) return k - 1;
+    for (k = 0; fz.t >= AT[k]; k++) ;
+    return k + 1;
+}
+static void fz_slow(void)                    /* every 64 samples */
+{
+    float a = (float)pv.fzk[FZ_ROT] * .01f, o = fz.t * 1.5f * a, f = (float)pv.fzk[FZ_FILT] - 50.f; int c = (int)(fz.t * 16.f);
+    fz.sp = FZS[pv.fzk[FZ_SPEED]];
+    if (fz_want() != fz.c) { fz.c = fz_want(); fz_jump(); fz_piece(fz.c); }
+    o = o > 6.f ? 6.f : o; fz.lc = 1.f - fm_expf(-6.2831853f * 16000.f * fm_exp2f(-o) / SR);
+    { static int was; if (c != was) { float p = a * fz.t * .12f; was = c; fz.rng = fz.rng * 1664525u + 1013904223u; fz.gt = (float)(fz.rng >> 8) * (1.f / 16777216.f) < (p > .6f ? .6f : p) ? 0 : 1.f; } }
+    fz.filt = f < 0 || f > 0;
+    if (fz.filt) { fz.hi = f > 0 ? 1.f : 0; coef(f > 0 ? 20.f * fm_exp2f(f * .172f) : 18000.f * fm_exp2f(f * .15f), .5f, &fz.fk, &fz.a1, &fz.a2, &fz.a3); }
+    else fz.z[0][0] = fz.z[0][1] = fz.z[1][0] = fz.z[1][1] = 0;
+}
+static void fz_hold(int a)
+{
+    if (!a) { pv.fz = 0; return; }
+    if (!pv.on || pv.srec || pv.fz || (!fz.on && fz.fill < 3000)) return;
+    fz.run = (float)(s.now - s.bar_at) / (float)fz.div;
+    if (!fz.on) { fz.bar = 16.f * s.sd / (float)fz.div; fz.s0 = fmod_(fz.run, fz.bar); fz.g = 0; fz.sl[0] = fz.sl[1] = fz.sl[2] = fz.sl[3] = 0; }
+    fz.run = fmod_(fz.run, fz.bar); fz.t = 0; fz.gate = fz.gt = 1.f; fz.on = 1; fz.x = 0; fz.sp = FZS[pv.fzk[FZ_SPEED]]; fz.rng += s.now;
+    fz.c = fz_want(); fz_piece(fz.c); fz_slow(); pv.fz = 1;
+}
+static void fz_out(float *l, float *r, int n)
+{
+    float st = 1.f / (float)fz.div, m, d, y[2]; int i;
+    if ((n & 63) == 0) fz_slow();
+    fz.t += st / fz.bar;
+    if ((fz.run += st) >= fz.bar) fz.run -= fz.bar;
+    fz.ph += st; fz.rp += st * fz.sp;
+    if (fz.ph >= fz.L) { fz_jump(); fz.ph -= fz.L; fz.rp = fz.sp < 0 ? fz.L - 1.f : fz.ph * fz.sp; }
+    else if (fz.rp >= fz.L) { fz_jump(); fz.rp -= fz.L; }
+    if (fz.rp < 0) fz.rp = 0;
+    fz_rd(fz.base + fz.rp, &m, &d);
+    if (fz.x > 0) { float m2, d2; fz.xp += st * fz.sp; fz_rd(fz.xp, &m2, &d2); m += (m2 - m) * fz.x; d += (d2 - d) * fz.x; fz.x -= 1.f / 88.f; if (fz.x < 0) fz.x = 0; }
+    y[0] = m + d; y[1] = m - d; fz.gate += (fz.gt - fz.gate) * .01f;
+    for (i = 0; i < 2; i++) {
+        fz.sl[2 * i] += fz.lc * (y[i] - fz.sl[2 * i]); fz.sl[2 * i + 1] += fz.lc * (fz.sl[2 * i] - fz.sl[2 * i + 1]); y[i] = fz.sl[2 * i + 1];
+        if (fz.filt) y[i] = svf(fz.z[i], y[i], fz.fk, fz.a1, fz.a2, fz.a3, fz.hi);
+        y[i] *= fz.gate; y[i] = y[i] > .98f ? .98f : y[i] < -.98f ? -.98f : y[i];
+    }
+    fz.g += pv.fz ? 1.f / 132.f : -1.f / 220.f;
+    if (fz.g > 1.f) fz.g = 1.f;
+    if (fz.g <= 0) { fz.g = 0; if (!pv.fz) { fz.on = 0; fz_empty(); } return; }
+    *l += (y[0] - *l) * fz.g; *r += (y[1] - *r) * fz.g;
+}
+
 static void command(int t, int a, int b)
 {
     int i;
     switch (t) {
     case C_PLAY: pv.on = (uint8_t)a; rewind_(); if (a && pv.x.chain) scene_go(0); s.next = 200.f; break;
-    case C_PAR: if (a == P_KEY) pv.par[a] = (uint8_t)lim(pv.par[a] + b, 0, 11); else pv.par[a] = (uint8_t)lim(pv.par[a] + b, PMIN[a], PMAX[a]); break;
+    case C_PAR: mot_hand(MOT_PAR + a); if (a == P_KEY) pv.par[a] = (uint8_t)lim(pv.par[a] + b, 0, 11); else pv.par[a] = (uint8_t)lim(pv.par[a] + b, PMIN[a], PMAX[a]); break;
     case C_MUTE: pv.mute[a] ^= 1; if (!pv.mute[a]) pv.here[a] = 1; break;
     case C_LOAD: load(a); break;
     case C_SLOT: {
@@ -657,6 +842,8 @@ static void command(int t, int a, int b)
         pv.x = pd_store.m[a]; more_check(&pv.x);
         if (pd_osc.gen == pd_store.rsv[0]) for (i = 0; i < NL * NOS; i++) pv.os[i / NOS][i % NOS] = (uint8_t)lim(pd_osc.os[a][i / NOS][i % NOS], 0, 100);
         else for (i = 0; i < NL; i++) if (gen(i) && !smp(i) && pv.x.type[i] < pd_own(i)) memcpy(pv.os[i], GEN[i][pv.x.type[i] - pd_nleg(i)], NOS);
+        if (pd_mot.gen == pd_store.rsv[0]) memcpy(pv.mot, pd_mot.m[a], sizeof pv.mot);
+        mot_check();
         s.intro = 0;
         break; }
     case C_FRESH: again(a * 65536 + b, ~(uint32_t)pv.x.mine); break;     /* what a hand has made stays */
@@ -675,6 +862,7 @@ static void command(int t, int a, int b)
         if (i >= LK_OSC && i < NLX) {
             if (!gen(a)) set_type(a, pd_nleg(a));                      /* built in: the first of the oscillator's, to turn */
             if (!smp(a)) pv.x.type[a] = (uint8_t)pd_own(a);
+            mot_hand(a * 32 + i);
             pv.os[a][i - LK_OSC] = (uint8_t)lim(pv.os[a][i - LK_OSC] + b, 0, 100);
             break;
         }
@@ -683,7 +871,7 @@ static void command(int t, int a, int b)
         if (i == LK_WILD) { pv.wild = (uint8_t)lim(pv.wild + b, 0, 100); break; }
         if (i == LK_ROLLP) { if (a != L_DUST) { again(s.nz, 1u << a); pv.x.mine &= (uint8_t)~(1u << a); pv.here[a] = 1; } }
         else if (i == LK_TURN || i == LK_SHIFT || i == LK_MORE) layer(i == LK_TURN ? C_TURN : i == LK_MORE ? C_MORE : C_SHIFT, a, lim(b, -8, 8));
-        else if (i < NLK) pv.x.lp[a][i] = (uint8_t)lim(pv.x.lp[a][i] + b, i == LK_LEN, pd_max(a, i));
+        else if (i < NLK) { mot_hand(a * 32 + i); pv.x.lp[a][i] = (uint8_t)lim(pv.x.lp[a][i] + b, i == LK_LEN, pd_max(a, i)); }
         break;
     case C_TYPE: set_type(a, pd_type_next(a, b)); break;
     case C_TRY: {                            /* a sample by itself, as it is */
@@ -691,8 +879,12 @@ static void command(int t, int a, int b)
         s.live = PD_SR * 4; s.trc.d = pd_smp[a & 7].d; s.trc.n = (float)pd_smp[a & 7].len; s.trc.step = 1.f / (float)pd_smp[a & 7].div; s.trc.way = 0;
         s.trc.ka = s.trc.kd = s.trc.kj = 1.f; s.trc.jmp = 0; s.tr.inc = 1.f; s.tr.pos = 0; s.tr.at = 0; s.tr.j = 0; s.tr.e = 1.f; s.tr.v = .6f;
         break; }
-    case C_SREC: if (a < 0) { pv.srec = 0; break; } pv.sslot = (uint8_t)(a & 7); s.rsrc = b & 7; s.rdiv = b & 8 ? 4 : 2; s.rn = s.rk = 0; s.ra = 0; pv.srec = pv.on ? 1 : 2; break;
-    case C_FX: pv.x.fx[a] = (uint8_t)lim(pv.x.fx[a] + b, 0, a == FX_ETIME ? 6 : 100); break;
+    case C_SREC: if (a < 0) { pv.srec = 0; break; } if (fz.on) break; pv.sslot = (uint8_t)(a & 7); s.rsrc = b & 7; s.rdiv = b & 8 ? 4 : 2; s.rn = s.rk = 0; s.ra = 0; pv.srec = pv.on ? 1 : 2; break;
+    case C_MREC: if (a) { mr.n = 0; pv.mrec = 1; } else if (pv.mrec) mot_end(); break;
+    case C_MCLR: for (i = 0; i < PD_NMOT; i++) pv.mot[i].bars = 0; mr.n = 0; pv.mrec = 0; break;
+    case C_FREEZE: fz_hold(a); break;
+    case C_FZK: pv.fzk[a & 3] = (uint8_t)lim(pv.fzk[a & 3] + b, 0, (a & 3) == FZ_LEN ? FZ_NLEN - 1 : (a & 3) == FZ_SPEED ? FZ_NSPEED - 1 : 100); break;
+    case C_FX: mot_hand(MOT_FX + a); pv.x.fx[a] = (uint8_t)lim(pv.x.fx[a] + b, 0, a == FX_ETIME ? 6 : 100); break;
     case C_CHORD: {
         uint8_t *q = pv.x.ch[a >> 2 & 7]; int f = a & 3;
         if (f == CH_ROOT) { i = (int8_t)q[f] + b; q[f] = (uint8_t)(q[CH_TYPE] == 255 ? lim(i, -11, 11) : lim(i, 0, 11)); }
@@ -725,7 +917,7 @@ static void command(int t, int a, int b)
         q->pat = pv.pat; q->seed = s.seed; q->oct = pv.oct; q->song = pv.song;
         for (i = 0; i < NP; i++) q->par[i] = pv.par[i];
         for (i = 0; i < NL; i++) q->mute[i] = pv.mute[i];
-        scene_keep(); pv.shot_m = pv.x; memcpy(pv.shot_o, pv.os, sizeof pv.os);
+        scene_keep(); pv.shot_m = pv.x; memcpy(pv.shot_o, pv.os, sizeof pv.os); memcpy(pd_shot_mot, pv.mot, sizeof pv.mot);
         pv.snap = 1;
         break; }
     }
@@ -736,6 +928,7 @@ void pd_init(const pd_store_t *st)
     if (st && st != &pd_store) pd_store = *st;
     { int i; for (i = 0; i < NL; i++) s.lv[i] = 1.f; }
     { int i; for (i = 0; i < 256; i++) { int u = ~i & 255, e = u >> 4 & 7, m = ((u & 15) << 3) + 132; m = (m << e) - 132; mulaw[i] = (float)(u & 128 ? -m : m) * (1.f / 32000.f); } }
+    memset(&fz, 0, sizeof fz); fz.div = 2; pv.fz = pv.mrec = pv.mdone = 0; pv.fzk[FZ_LEN] = 0; pv.fzk[FZ_ROT] = 30; pv.fzk[FZ_SPEED] = 3; pv.fzk[FZ_FILT] = 50;
     pv.echo_l = L_CHORD; s.nz = 22222; s.dt = SR * .37f; s.wow = 1.f; s.sd = SR * .125f;
     load(0);
 }
@@ -931,6 +1124,9 @@ void pd_render(float *lr, uint32_t N)
     int i;
     const float *T; float mB0, mB2, mS, eS[NL], rS[NL], pS[NL], sp, pump, rw_, eL, rL, md; const float *DT = DTY[pv.x.type[L_DUST] < 5 ? pv.x.type[L_DUST] : 5], *KY = KTY[pv.x.type[L_KICK] < 5 ? pv.x.type[L_KICK] : 0]; const oc_t *cc = gen(L_CHORD) ? &s.oc[L_CHORD] : 0; const int gK = gen(L_KICK), gT = gen(L_TICK), gB = gen(L_BASS), gM = gen(L_MEL), gD = gen(L_DUST); int tT = pv.x.type[L_TICK], tB = pv.x.type[L_BASS], tC = pv.x.type[L_CHORD];
     while (rr != rw) { uint32_t r = rr & 63u; command(ring[r].t, ring[r].a, ring[r].b); rr++; }
+    mot_run();
+    if (!fz.on) { int q = 2; while (240.f * SR / (float)pv.par[P_BPM] / (float)q > (float)FZN - 200.f) q++; if (q != fz.div) { fz.div = (uint8_t)q; fz_empty(); } }
+    if (pv.srec) fz_empty();
     dust = pv.par[P_DUST] * .01f; mist = pv.par[P_MIST] * .01f; sw = pv.par[P_SWING] * .02f;
     s.sd = sd = SR * 15.f / (float)pv.par[P_BPM];
     T = TONE[pv.x.type[L_MEL] < 8 ? pv.x.type[L_MEL] : 0];
@@ -1113,6 +1309,9 @@ void pd_render(float *lr, uint32_t N)
             s.ra += s.rsrc == 0 ? (s.ml[0] + s.ml[1]) * .55f : s.rsrc == 1 ? (kl + kr) * .7f : s.rsrc == 2 ? (tl + tr) * 1.2f : s.rsrc == 3 ? (bl + br) * .9f : s.rsrc == 4 ? (cl + cr) * .9f : s.rsrc == 5 ? (ml + mr) * 1.6f : (dl + dr) * 2.f;
             if (++s.rk >= s.rdiv) { pd_recbuf[32 + s.rn++] = enc(sat(s.ra / (float)s.rdiv)); s.rk = 0; s.ra = 0; if (s.rn >= PD_SMPN) { pd_smphead_t h; memset(&h, 0, sizeof h); memcpy(h.magic, "PudaSmp1", 8); h.len = PD_SMPN; h.div = (uint8_t)s.rdiv; memcpy(h.name, "Z P\xC5\xAF" "dy", 7); memcpy(pd_recbuf, &h, sizeof h); pv.srec = 3; } }
         }
-        lr[2 * n] = sat(s.ml[0] * 1.25f) * .9f * gn; lr[2 * n + 1] = sat(s.ml[1] * 1.25f) * .9f * gn;
+        l = sat(s.ml[0] * 1.25f) * .9f; r = sat(s.ml[1] * 1.25f) * .9f;
+        if (fz.on) fz_out(&l, &r, (int)n);
+        else if (pv.on && !pv.srec) fz_in(l, r);
+        lr[2 * n] = l * gn; lr[2 * n + 1] = r * gn;
     }
 }

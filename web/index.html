@@ -74,9 +74,9 @@ fieldset{border:0;padding:0;margin:14px 0 18px}legend{padding:0;margin-bottom:4p
 <div class="row"><button class="pb" id="ep">Poslechnout</button><button class="pb main" id="eo">Uložit do slotu</button><button class="pb" id="ex">Zrušit</button></div></dialog>
 </section>
 <section id="how">
-<div><h2>Otevřená vrstva</h2><dl><dt>Tlačítko vrstvy</dt><dd>otevře ji, další stisk ji ztlumí</dd><dt>Bílé klávesy</dt><dd>šestnáct kroků taktu</dd><dt>Černé klávesy</dt><dd>zahrají zvuk a ten pak kladeš do kroků</dd><dt>SELECT</dt><dd>stránky koleček: Zvuk, Oscilátor, Obálka, Filtr, Pohyb, Prostor, Vzor, Kostka</dd><dt>ALGO</dt><dd>typ zvuku: patnáct hotových v každé vrstvě, u melodie osmnáct, pak Vlastní a tvoje samply</dd><dt>Kostka</dt><dd>každé otočení vymyslí nový zvuk nebo vzor. Čtvrté kolečko vrací předchozí</dd><dt>PRESET</dt><dd>víc nebo míň not</dd><dt>Takt − a +</dt><dd>psát do všech taktů, nebo jen do jednoho</dd><dt>SEQ</dt><dd>drž: sólo</dd></dl></div>
+<div><h2>Otevřená vrstva</h2><dl><dt>Tlačítko vrstvy</dt><dd>otevře ji, další stisk ji ztlumí</dd><dt>Bílé klávesy</dt><dd>šestnáct kroků taktu</dd><dt>Černé klávesy</dt><dd>zahrají zvuk a ten pak kladeš do kroků</dd><dt>SELECT</dt><dd>stránky koleček: Zvuk, Oscilátor, Obálka, Filtr, Pohyb, Prostor, Vzor, Kostka</dd><dt>ALGO</dt><dd>typ zvuku: patnáct hotových v každé vrstvě, u melodie osmnáct, pak Vlastní a tvoje samply</dd><dt>Kostka</dt><dd>každé otočení vymyslí nový zvuk nebo vzor. Čtvrté kolečko vrací předchozí</dd><dt>PRESET</dt><dd>víc nebo míň not</dd><dt>OCT−</dt><dd>psát do všech taktů, nebo jen do jednoho</dd><dt>SEQ</dt><dd>drž: sólo</dd></dl></div>
 <div><h2>Celek</h2><p>Tlačítko HOME. SELECT zase listuje stránkami.</p><dl><dt>Autopilot</dt><dd>vypnout a zapnout, paměť, kostka s novým vzorem, houpání</dd><dt>Echo, Sál</dt><dd>čas a návrat ozvěny, velikost a barva dozvuku</dd><dt>Celek</dt><dd>pumpování od kopáku, filtr a zkreslení přes všechno</dd><dt>Akordy</dt><dd>až osm vlastních. Bílé klávesy vybírají, kolečka mění tón, typ, obrat a délku. ALGO počet, PRESET stupnice melodie</dd><dt>Scény</dt><dd>osm. Bílé klávesy přepínají od dalšího taktu, tlačítka vrstev v nich tlumí. Řetěz je přehraje po sobě</dd><dt>Samply</dt><dd>osm slotů. Bílé klávesy je pouštějí, třetí kolečko do vybraného nahraje, co Půda právě hraje</dd></dl></div>
-<div><h2>Kdykoli</h2><dl><dt>Nádech</dt><dd>drž: zmizí kopák a basa</dd><dt>Echo</dt><dd>drž: utrhne otevřenou vrstvu do ozvěny, jinak akord</dd><dt>Nahrát</dt><dd>zapisuje, co hraješ. Dlouhý stisk vrstvu smaže</dd><dt>HOME</dt><dd>drž: displej ukáže mapu, co teď dělá který ovladač. Čeho se přitom dotkneš, to vysvětlí</dd></dl><h2 style="margin-top:22px">Na počítači</h2><dl><dt>Mezerník</dt><dd>start a stop</dd><dt>1 až 6, 0</dt><dd>vrstvy, HOME</dd><dt>A–K, Y–čárka</dt><dd>bílé klávesy 1 až 8 a 9 až 16</dd><dt>E, W, R</dt><dd>echo, nádech, nahrát</dd></dl></div>
+<div><h2>Kdykoli</h2><dl><dt>Nádech</dt><dd>drž: zmizí kopák a basa</dd><dt>Echo</dt><dd>drž: utrhne otevřenou vrstvu do ozvěny, jinak akord</dd><dt>Zmrazit</dt><dd>drž OCT+: poslední takt se zacyklí, krátí a drolí. Čtyři kolečka mění délku, rozpad, rychlost a filtr. Skladba pod tím běží dál, můžeš ji zatím i přepnout</dd><dt>Nahrát</dt><dd>ťukni: zapisuje, co hraješ. Drž a toč kolečkem: pohyb se nahraje a opakuje, dokud se kolečka znovu nedotkneš. Drž a stiskni vrstvu: smaže ji. Drž a stiskni HOME: zruší všechny pohyby</dd><dt>HOME</dt><dd>drž: displej ukáže mapu, co teď dělá který ovladač. Čeho se přitom dotkneš, to vysvětlí</dd></dl><h2 style="margin-top:22px">Na počítači</h2><dl><dt>Mezerník</dt><dd>start a stop</dd><dt>1 až 6, 0</dt><dd>vrstvy, HOME</dd><dt>A–K, Y–čárka</dt><dd>bílé klávesy 1 až 8 a 9 až 16</dd><dt>E, W, R, T</dt><dd>echo, nádech, nahrát, zmrazit. Drž klávesu a toč kolečkem myší</dd></dl></div>
 </section></main>
 <script src="puda.js"></script>
 <script>{
@@ -98,7 +98,7 @@ const store=saved();
 
 // ------------------------------------------------------------------ samples: 32 bytes of head, then mu-law at 22050 or 11025 Hz
 let smps=Array(8).fill(null);try{smps=JSON.parse(localStorage.getItem('puda.samples')||'null')?.map(s=>s&&U8(s))||smps}catch(e){}
-let osc=null;try{const s=localStorage.getItem('puda.osc');if(s)osc=U8(s)}catch(e){}
+let osc=null,mot=null;try{const s=localStorage.getItem('puda.osc'),m=localStorage.getItem('puda.mot');if(s)osc=U8(s);if(m)mot=U8(m)}catch(e){}
 const keepS=()=>{try{localStorage.setItem('puda.samples',JSON.stringify(smps.map(s=>s&&B64s(s))))}catch(e){$('sendsay').textContent='Prohlížeč samply uložit nedovolil, vydrží do zavření stránky.'}};
 const B64s=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)};
 const sName=d=>{let e=16;while(e<32&&d[e])e++;return new TextDecoder().decode(d.subarray(16,e))},sLen=d=>((d.length-32)*d[12]/44100).toFixed(1).replace('.',',')+' s';
@@ -157,7 +157,7 @@ else{$('go').hidden=false;$('go').onclick=async()=>{
   }catch(e){say(e.code==='busy'?'Zastav na přístroji hraní tlačítkem PLAY a pošli to znovu.':'Nepovedlo se to dokončit. Zkontroluj kabel a pošli to znovu.');console.log(e)}
   finally{if(c)c.close();$('go').disabled=!smps.some(Boolean)}}}
 listS();
-function got(n){v=n;if(n.smp){smps[n.smp.i]=n.smp.d;keepS();listS()}if(n.store)try{localStorage.setItem('puda.store',B64(n.store));localStorage.setItem('puda.osc',B64(n.osc))}catch(e){$('say').textContent='Prohlížeč ukládání nedovolil, skladba vydrží jen do zavření stránky.'}paint()}
+function got(n){v=n;if(n.smp){smps[n.smp.i]=n.smp.d;keepS();listS()}if(n.store)try{localStorage.setItem('puda.store',B64(n.store));localStorage.setItem('puda.osc',B64(n.osc));localStorage.setItem('puda.mot',B64(n.mot))}catch(e){$('say').textContent='Prohlížeč ukládání nedovolil, skladba vydrží jen do zavření stránky.'}paint()}
 function send(...m){if(port)port(m);else{q.push(m);audio()}}
 async function audio(){
   if(ctx){if(ctx.state!=='running')ctx.resume();return booting}
@@ -168,12 +168,12 @@ async function audio(){
   S(0,'RIFF');w.setUint32(4,36+n,true);S(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,8000,true);w.setUint32(28,8000,true);w.setUint16(32,1,true);w.setUint16(34,8,true);S(36,'data');w.setUint32(40,n,true);for(let i=0;i<n;i++)w.setUint8(44+i,128);
   const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));a.loop=true;a.play().catch(()=>{});
   return booting=(async()=>{
-    try{await ctx.audioWorklet.addModule($('core')?'data:text/javascript;charset=utf-8,'+encodeURIComponent($('core').textContent):'puda.js');node=new AudioWorkletNode(ctx,'puda',{outputChannelCount:[2],processorOptions:{store,osc,smp:smps}});node.port.onmessage=e=>got(e.data);port=m=>node.port.postMessage(m)}
+    try{await ctx.audioWorklet.addModule($('core')?'data:text/javascript;charset=utf-8,'+encodeURIComponent($('core').textContent):'puda.js');node=new AudioWorkletNode(ctx,'puda',{outputChannelCount:[2],processorOptions:{store,osc,mot,smp:smps}});node.port.onmessage=e=>got(e.data);port=m=>node.port.postMessage(m)}
     catch(e){node=ctx.createScriptProcessor(1024,0,2);let t=0;node.onaudioprocess=e=>{const o=e.outputBuffer,L=o.getChannelData(0),R=o.getChannelData(1);for(let i=0;i<1024;i+=128)box.sound(L.subarray(i,i+128),R.subarray(i,i+128));t+=1024;got(box.view(t/ctx.sampleRate*1000,true))};port=m=>box.msg(m)}
     node.connect(ctx.destination);window.__node=node;window.__ctx=ctx;q.forEach(port);q=[];
   })();
 }
-const box=new PudaBox(store,osc,smps);
+const box=new PudaBox(store,osc,smps,mot);
 // encoders: a drag, the wheel or the arrows turn them by clicks
 const T=['SELECT','ALGO','PRESET','KNOB 1','KNOB 2','KNOB 3','KNOB 4'],dec=new TextDecoder();
 const EN=T.map((k,i)=>{
@@ -196,7 +196,7 @@ const down={},hit=b=>{if(b){b.classList.add('dn');send('k',+b.dataset.i,1)}},off
 kb.onpointerdown=e=>{kb.setPointerCapture(e.pointerId);hit(down[e.pointerId]=under(e))};
 kb.onpointermove=e=>{if(!(e.pointerId in down))return;const b=under(e),o=down[e.pointerId];if(b!==o){off(o);hit(down[e.pointerId]=b)}};
 kb.onpointerup=kb.onpointercancel=e=>{off(down[e.pointerId]);delete down[e.pointerId]};
-const row=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma'],bk={Space:10,KeyE:8,KeyW:9,KeyR:11,Digit0:6};for(let i=1;i<7;i++)bk['Digit'+i]=i-1;const dk={};
+const row=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma'],bk={Space:10,KeyE:8,KeyW:9,KeyR:11,KeyT:13,KeyQ:12,Digit0:6};for(let i=1;i<7;i++)bk['Digit'+i]=i-1;const dk={};
 addEventListener('keydown',e=>{if(e.target.closest?.('#smp')||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const c=e.code;if(row.includes(c))hit(W[row.indexOf(c)]);else if(c in bk){e.preventDefault();dk[c]=1;press(bk[c],1)}});
 addEventListener('keyup',e=>{const c=e.code;if(row.includes(c))off(W[row.indexOf(c)]);else if(dk[c]){dk[c]=0;press(bk[c],0)}});
 addEventListener('blur',()=>{for(const c in dk)if(dk[c]){dk[c]=0;press(bk[c],0)}});
