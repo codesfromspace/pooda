@@ -106,7 +106,7 @@ def seq(*ev, gap=60):                    # events one after another
         at += gap
 for b, algo in (("FX", 6), ("SEL", 10), ("ENV", 11), ("LFO", 9), ("EDIT", 12), ("GLO", 8)):      # each layer: one of the oscillator's sounds
     seq(b, b + "^", *["e1:+2"] * (algo // 2), *(["e1:+1"] if algo % 2 else []))
-    seq(*(["e0:+1"] * 3 if first else ["e0:-1"]), "e3:-6", "e4:+10", "e5:+8", "e0:+1", "e4:+15")  # Filtr, then Pohyb
+    seq(*(["e0:+1"] * 3 if first else ["e0:-1"]), "e2:-6", "e3:+10", "e4:+8", "e0:+1", "e3:+15")  # Filtr, then Pohyb (e2 to e5: KNOB 1 to 4, e6: PRESET)
     first = False
 all_on = "300:pot:1023,1500:PLAY,1600:PLAY^," + ",".join(k) + f",{at}:HOME,{at + 60}:HOME^,{at + 200}:HOME,{at + 260}:HOME^,{at + 320}:SEQ,{at + 380}:SEQ^," + ",".join(f"{at + 600 + 150 * i}:n{(i * 7) % 27},{at + 670 + 150 * i}:n{(i * 7) % 27}^" for i in range(50))
 limit = None
@@ -124,7 +124,7 @@ for chip in ("p25q80", "uc25hq80"):
     with tempfile.TemporaryDirectory() as d:
         f = d + "/flash.bin"
         at, k = 4000, []
-        seq("HOME", "HOME^", "e0:-1", "n2", "n2^", "e5:+1")
+        seq("HOME", "HOME^", "e0:-1", "n2", "n2^", "e4:+1")
         at += 7000
         seq("EDIT", "EDIT^", *["e1:+4"] * 8, "SAVE", "SAVE^")
         r = bench("300:pot:1023,1500:PLAY,1600:PLAY^," + ",".join(k), at + 4000, chip, flash=f)
