@@ -142,14 +142,16 @@ for chip in ("p25q80", "uc25hq80"):
         s = screen("100:pot:1023,900:HOME,1000:HOME^,1200:e0:-1", 3200, chip, f, f"app/build/screens/sample-{chip}.ppm")
         check(len(s) == 240, "the samples' page after the power cycle")
 s = screen(all_on + cold, at + 5000, keep="app/build/screens/hand.ppm")
-check(len(s) == 240 and s[3][2] > s[3][0], "the screen is cold while the freeze is held")
+cold_px = lambda s: sum(r[i + 2] > r[i] + 40 for r in s for i in range(0, 720, 3))
+check(cold_px(s) > 1500, f"the screen is cold while the freeze is held: {cold_px(s)} pixels")
 print("== a knob's way, taken with REC held, saved, and there after the power cycle")
 with tempfile.TemporaryDirectory() as d:
     f = d + "/flash.bin"
     keys = "300:pot:1023,1500:PLAY,1600:PLAY^,4000:REC,4300:e2:+4,4700:e2:+4,5100:e2:+4,5500:REC^,6200:SAVE,6300:SAVE^"
     bench(keys, 8500, flash=f)
     raw = open(f, "rb").read()[0xD8000:0xDA000]
-    check(any(raw[i:i + 2] in (b"\xc2\x01", b"\xc2\x02") for i in range(80)) or any(raw[i:i + 2] in (b"\xc2\x01", b"\xc2\x02") for i in range(4096, 4176)), f"the way is in the flash: {raw[:24].hex()} {raw[4096:4120].hex()}")
+    ways = re.findall(rb"\xc2([\x01\x02])([\x00-\x64]{64})", raw)          # dust: MOT_PAR + P_DUST
+    check(len(ways) == 1 and len(set(ways[0][1])) > 2, f"the way is in the flash: {[w[1].hex() for w in ways]}")
     screen("100:pot:1023", 5500, "p25q80", f, "app/build/screens/ways.ppm")
 s = screen("300:pot:1023,1500:PLAY,1600:PLAY^", 12000, keep="app/build/screens/playing.ppm")
 check(len(s) == 240, "the screen while it plays")
