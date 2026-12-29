@@ -98,10 +98,16 @@ for chip in ("p25q80", "uc25hq80"):
         b = title(screen("100:pot:1023", 2500, chip, f, f"app/build/screens/saved-{chip}.ppm"))
         check(bool(r) and b == a, "after the power cycle it is there")
 print("== everything at once: every layer with its heavier sound, filter, drive and LFO, a long bright room, on a slower and slower chip")
-at, k = 1700, []
-for b, algo in (("FX", 2), ("SEL", 1), ("ENV", 4), ("LFO", 2), ("EDIT", 3), ("GLO", 4)):
-    k += [f"{at}:{b}", f"{at + 60}:{b}^", f"{at + 120}:e1:+{algo}", f"{at + 180}:e0:+1", f"{at + 240}:e3:-6", f"{at + 300}:e4:+10", f"{at + 360}:e5:+8", f"{at + 420}:e0:+1", f"{at + 480}:e4:+15", f"{at + 540}:e0:-1", f"{at + 600}:e0:-1"]
-    at += 700
+at, k, first = 1700, [], True
+def seq(*ev, gap=60):                    # events one after another
+    global at
+    for e in ev:
+        k.append(f"{at}:{e}")
+        at += gap
+for b, algo in (("FX", 6), ("SEL", 10), ("ENV", 11), ("LFO", 9), ("EDIT", 12), ("GLO", 8)):      # each layer: one of the oscillator's sounds
+    seq(b, b + "^", *["e1:+2"] * (algo // 2), *(["e1:+1"] if algo % 2 else []))
+    seq(*(["e0:+1"] * 3 if first else ["e0:-1"]), "e3:-6", "e4:+10", "e5:+8", "e0:+1", "e4:+15")  # Filtr, then Pohyb
+    first = False
 all_on = "300:pot:1023,1500:PLAY,1600:PLAY^," + ",".join(k) + f",{at}:HOME,{at + 60}:HOME^,{at + 200}:HOME,{at + 260}:HOME^,{at + 320}:SEQ,{at + 380}:SEQ^," + ",".join(f"{at + 600 + 150 * i}:n{(i * 7) % 27},{at + 670 + 150 * i}:n{(i * 7) % 27}^" for i in range(50))
 limit = None
 for mhz in (360, 300, 240, 192):
@@ -113,6 +119,23 @@ for mhz in (360, 300, 240, 192):
     else:
         break
 check(limit is not None and limit <= 300, f"everything at once keeps up down to {limit} MHz")
+print("== a sample taken while it plays, stored, and played by the melody; it is there after the power cycle")
+for chip in ("p25q80", "uc25hq80"):
+    with tempfile.TemporaryDirectory() as d:
+        f = d + "/flash.bin"
+        at, k = 4000, []
+        seq("HOME", "HOME^", "e0:-1", "n2", "n2^", "e5:+1")
+        at += 7000
+        seq("EDIT", "EDIT^", *["e1:+4"] * 8, "SAVE", "SAVE^")
+        r = bench("300:pot:1023,1500:PLAY,1600:PLAY^," + ",".join(k), at + 4000, chip, flash=f)
+        l = late(r["pcm"]) if r else -1
+        check(0 <= l <= 8, f"{chip}: {l} audio blocks late while it is stored")
+        q = level(r["pcm"], (at + 1000) / 1000) if r else (0, 0)
+        check(q[1] > .02, f"it plays on: rms {q[1]:.3f}")
+        raw = open(f, "rb").read()
+        check(raw.count(b"PudaSmp1") >= 2, "the sample is in the flash (and the magic in the program)")
+        s = screen("100:pot:1023,900:HOME,1000:HOME^,1200:e0:-1", 3200, chip, f, f"app/build/screens/sample-{chip}.ppm")
+        check(len(s) == 240, "the samples' page after the power cycle")
 screen(all_on, at + 3000, keep="app/build/screens/hand.ppm")
 s = screen("300:pot:1023,1500:PLAY,1600:PLAY^", 12000, keep="app/build/screens/playing.ppm")
 check(len(s) == 240, "the screen while it plays")

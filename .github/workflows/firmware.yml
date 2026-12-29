@@ -22,6 +22,7 @@ jobs:
         run: |
           base/.venv/bin/python base/tools/build.py app --host
           app/build/host/puda_host tests/fm1.txt app/build/host
+          base/.venv/bin/python tests/sample_test.py
       - name: The FM-1 package
         run: base/.venv/bin/python base/tools/build.py app && ls -l app/build/*.fwsc
       - name: The package in the FM-1 emulator, both flash chips

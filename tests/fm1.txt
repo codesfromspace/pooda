@@ -59,7 +59,7 @@ tap SAVE
 wait 400
 expect slots 1
 expect sel 24
-expect store_writes 1
+expect store_writes 2
 shot ulozeno.png
 reboot
 wait 900
@@ -121,7 +121,11 @@ wait 1400
 shot kroky.png
 turn SELECT 1
 wait 60
-expect bank 1
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+expect bank 3
 turn K1 -10
 wait 60
 expect kickfilter 30
@@ -130,15 +134,51 @@ wait 60
 turn K2 20
 wait 1300
 shot pohyb.png
-turn SELECT 5
+turn SELECT 1
 wait 60
-expect bank 4
+turn SELECT 1
+wait 60
+expect bank 6
 turn K4 -4
 wait 60
 expect kicklen 28
 shot smycka.png
-turn SELECT -5
+turn SELECT 1
 wait 60
+expect bank 7
+turn K1 1
+wait 60
+expect type 15
+wait 1300
+shot kostka.png
+turn K4 -1
+wait 60
+expect type 1
+turn SELECT 1
+wait 60
+expect bank 0
+turn ALGO 4
+wait 60
+expect type 5
+turn SELECT 1
+wait 60
+turn K1 30
+wait 60
+expect wave 60
+expect type 15
+wait 1300
+shot oscilator.png
+turn SELECT 1
+wait 1300
+shot obalka.png
+turn SELECT -1
+wait 60
+turn SELECT -1
+wait 60
+turn ALGO -14
+wait 60
+expect type 1
+expect kickfilter 30
 press ARP
 wait 60
 expect echolayer 0
@@ -203,7 +243,11 @@ wait 60
 expect etime 3
 wait 1300
 shot echo.png
-turn SELECT 3
+turn SELECT 1
+wait 60
+turn SELECT 1
+wait 60
+turn SELECT 1
 wait 60
 expect bank 4
 turn K2 1
@@ -240,6 +284,27 @@ wait 60
 expect chain 1
 wait 1300
 shot sceny.png
+# a sample of the machine itself, into slot 3; then the melody plays it
+turn SELECT 1
+wait 60
+expect bank 6
+tapkey 4
+wait 60
+turn K3 1
+wait 6000
+expect smp3 32736
+wait 1300
+shot samply.png
+tap EDIT
+wait 60
+turn ALGO 40
+wait 60
+expect type 21
+turn SELECT 1
+wait 1300
+shot sampl_vrstva.png
+tap HOME
+wait 60
 tap SAVE
 wait 400
 expect slots 2
@@ -252,5 +317,10 @@ expect chain 1
 expect nch 6
 expect auto 0
 expect chordtype 4
+expect smp3 32736
+tap EDIT
+wait 60
+expect type 21
+tap HOME
 wait 4500
 shot hlavni.png

@@ -6,6 +6,7 @@ o2 = ["core/sound.c", "core/panel.c"]
 o2_cflags = ["-DPD_FM1"]
 words = "words.tsv"
 ble = false
+companion = true
 tagline = "a dusty house machine that plays by itself"
 repo = "https://github.com/codesfromspace/pooda"
 licence = "MPL-2.0"

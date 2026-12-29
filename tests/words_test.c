@@ -9,13 +9,14 @@ int main(void)
 {
     static float lr[512]; int pg, bk, e, i, n = 0;
     pd_init(0); pu_init(); pd_render(lr, 256);
-    for (pg = PG_MAIN; pg <= PG_ALL; pg++) for (bk = 0; bk < (pg == PG_MAIN ? 1 : pg == PG_ALL ? NBANK : 5); bk++) {
+    for (pg = PG_MAIN; pg <= PG_ALL; pg++) for (bk = 0; bk < (pg == PG_MAIN ? 1 : pg == PG_ALL ? NBANK : NZ); bk++) {
         u.open = pg; u.bank[pg == PG_ALL] = bk;
         for (e = 0; e < E_N; e++) { n++; fits(&F_head, pu_enc_label(e), e < E_K1 ? 112 : 160, "label"); if (e >= E_K1) fits(&F_small, pu_enc_label(e), 59, "foot"); fits(&F_small, about(e), 228, "about"); }
         for (e = 0; e < K_NB; e++) { n++; if (e < 12) fits(&F_small, pu_btn_label(e), 40, "button"); fits(&F_small, about(E_N + e), 228, "about"); }
     }
-    for (e = 0; e < NL; e++) for (i = 0; i < pd_types(e); i++) fits(&F_small, TY[e][i], 74, "type");
-    for (i = 0; i < NBANK; i++) { fits(&F_small, BN[1][i], 78, "page"); if (i < 5) fits(&F_small, BN[0][i], 78, "page"); }
+    pd_smp[0].len = 100; for (e = 0; e < NL; e++) { pv.x.type[e] = (uint8_t)(pd_own(e) + 1); u.open = e; u.bank[0] = Z_OSC; for (i = 0; i < 4; i++) { fits(&F_small, kname(i), 59, "foot"); fits(&F_small, about(E_K1 + i), 228, "about"); } }
+    for (e = 0; e < NL; e++) for (i = 0; i <= pd_own(e); i++) fits(&F_small, tname(e, i), 74, "type");
+    for (i = 0; i < NZ; i++) { fits(&F_small, BN[0][i], 78, "page"); fits(&F_small, BN[1][i], 78, "page"); }
     for (i = 0; i < PD_NSCALE; i++) fits(&F_small, SCN[i], 72, "scale");
     printf("words: %d controls, %d too wide\n", n, bad); return bad != 0;
 }

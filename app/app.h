@@ -9,8 +9,18 @@
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_CANVAS_PX (240u * 192u)      /* the attic, drawn whole each frame */
 
-enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
-#define APP_STORE_MAP {0xFC000u, 0xDC000u}
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_OSC, OBJ_NOBJ };
+#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u}
+#define SMP_FLASH 0x97000u               /* eight samples of 32 KiB, up to 0xD7000 */
+
+#define FM1B_ERASE_SLICED 1              /* the sound plays on while a sample is stored */
+
+/* the samples are files for the computer (companion = true: base/docs/COMPANION.md; web/index.html sends them) */
+#define APP_VERSION "0.6"
+#define APP_FILES
+#define APP_FILE_COUNT
+#define APP_COMPANION_EXTRAS "puda=1"
+uint32_t app_file_count(void);
 
 void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);

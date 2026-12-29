@@ -26,7 +26,22 @@ typedef struct {
     uint32_t seed;
 } pd_slot_t;
 /* a layer's twenty knobs, five pages of four */
-enum { LK_SND, LK_LEVEL = 3, LK_FILT, LK_RES, LK_DRIVE, LK_PAN, LK_RATE, LK_DEPTH, LK_DEST, LK_SHAPE, LK_ECHO, LK_REV, LK_PUMP, LK_CHANCE, LK_TURN, LK_SHIFT, LK_DICE, LK_LEN, NLK };
+enum { LK_SND, LK_LEVEL = 3, LK_FILT, LK_RES, LK_DRIVE, LK_PAN, LK_RATE, LK_DEPTH, LK_DEST, LK_SHAPE, LK_ECHO, LK_REV, LK_PUMP, LK_CHANCE, LK_TURN, LK_SHIFT, LK_MORE, LK_LEN, NLK,
+       LK_OSC = NLK, LK_WAVE = NLK, LK_FM, LK_RATIO, LK_NOISE, LK_ATT, LK_DEC, LK_JUMP, LK_JTIME, NLX,      /* the oscillator's two pages, kept apart (pv.os) */
+       LK_ROLL = NLX, LK_WILD, LK_ROLLP, LK_HIST };                                                          /* the dice's page */
+#define NOS 8
+#define PD_NGEN 10                           /* made of the oscillator, in every layer, after the ones built in */
+#define PD_NSMP 8
+#define PD_SMPB 32768                        /* a sample's room, its head of 32 bytes too */
+#define PD_SMPN (PD_SMPB - 32)
+typedef struct { uint8_t magic[8]; uint32_t len; uint8_t div, rsv[3]; char name[16]; } pd_smphead_t;     /* then len bytes of mu-law at 44100 / 2 or / 4 */
+extern volatile struct pd_smp { const uint8_t *d; uint32_t len; uint8_t div; char name[17]; } pd_smp[PD_NSMP];
+int pd_smp_set(int i, const uint8_t *at);    /* what lies at at, if it is one; 0 there is */
+extern uint8_t pd_recbuf[PD_SMPB];           /* what C_SREC took, head and all, once pv.srec is 3 */
+int pd_nleg(int l);                          /* a layer's sounds: built in, PD_NGEN of the oscillator, its own, the samples */
+int pd_own(int l);
+int pd_type_next(int l, int d);
+typedef struct { uint8_t gen, rsv[3], os[PD_NSLOT][NL][NOS]; } pd_osc_t;     /* the oscillators of the saved songs: an object of its own */
 enum { FX_ETIME, FX_EFB, FX_ETONE, FX_ELEVEL, FX_RSIZE, FX_RTONE, FX_RLEVEL, FX_RWIDTH, FX_PUMP, FX_PTIME, FX_FILT, FX_DRIVE, NFX };
 enum { CH_ROOT, CH_TYPE, CH_INV, CH_LEN };   /* CH_TYPE 255: as the song wrote it, CH_INV then says which of its chords */
 enum { SC_MUTE, SC_MIST, SC_FILT, SC_LEN };  /* SC_LEN: 1, 2, 4 .. 32 bars; bit 7: this scene is in use */
@@ -54,7 +69,9 @@ enum { C_PLAY, C_PAR, C_MUTE, C_LOAD, C_SLOT, C_FRESH, C_ECHO, C_BREAK, C_REC, C
        C_SOLO,                               /* a: layer + 1, 0 off */
        /* the whole */
        C_FX, C_CHORD, C_NCH, C_HEAR, C_SCALE,   /* a: which, b: turn; a chord's field: slot * 4 + field; heard: a slot */
-       C_SCENE, C_SCLEN, C_CHAIN, C_AUTO, C_NCMD };
+       C_SCENE, C_SCLEN, C_CHAIN, C_AUTO,
+       C_TRY,                                /* a: a sample, heard */
+       C_SREC, C_NCMD };                     /* a: slot, -1 stops; b: what (0 all, 1.. a layer) + 8 where at a quarter of the rate */
 void pd_init(const pd_store_t *s);
 void pd_render(float *lr, uint32_t n);       /* n <= 256 */
 void pd_send(int cmd, int a, int b);
@@ -70,15 +87,19 @@ extern const uint8_t PD_LFO[9], PD_ECHO[7]; /* steps */
 typedef struct {                             /* what the screen reads; single bytes and words, written by the sound */
     volatile uint8_t on, rec, song, step, ci, echo, echo_l, brk, snap, solo, next_sc, pos[NL];
     pd_more_t x;
+    uint8_t os[NL][NOS];
+    volatile uint8_t srec, sslot, wild;      /* srec: 0 nothing, 1 waits for the bar, 2 takes, 3 there it is */
     volatile uint8_t par[NP], mute[NL], here[NL], pk[NL], lit;
     volatile uint32_t bar;
     volatile int8_t oct;
     pd_pat_t pat;
     pd_more_t shot_m;
+    uint8_t shot_o[NL][NOS];
     pd_slot_t shot;                          /* C_SNAP's copy; whole once snap is 1 */
 } pd_view_t;
 extern pd_view_t pv;
 extern pd_store_t pd_store;
+extern pd_osc_t pd_osc;
 
 /* panel, in plat.h's order */
 enum { K_FX, K_SEL, K_ENV, K_LFO, K_EDIT, K_GLO, K_HOME, K_SAVE, K_ARP, K_SEQ, K_PLAY, K_REC, K_OCTDN, K_OCTUP, K_NB };
@@ -88,6 +109,8 @@ void pu_button(int b, int down, uint32_t ms);
 void pu_key(int k);
 void pu_enc(int e, int d, uint32_t ms);
 void pu_tick(uint32_t ms);
+int pu_want_smp(void);                       /* s + 1 once: store pd_recbuf as sample s; -(s + 1): empty it; 0 nothing. Then pu_smp_done */
+void pu_smp_done(int ok);
 int pu_want_save(void);                      /* 1 once: store pd_store, then pu_saved */
 void pu_saved(int ok);
 void pu_say(const char *a);

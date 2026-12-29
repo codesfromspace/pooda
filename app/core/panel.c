@@ -20,6 +20,7 @@ static struct {
     float glow[NL], lamp[3];
     mote_t m[70];
     uint32_t rng, skip;                      /* skip: buttons pressed on the map, whose letting go means nothing */
+    int want_smp, src, quarter; uint32_t del_until; uint8_t sslot, was_rec;     /* the samples' page */
     int touch;                               /* the map: the encoder, or E_N + the button, asked about; -1 none */
     char head[64]; int head_id, foot_id, foot_v[4];
 } u;
@@ -143,18 +144,28 @@ int pu_page(void) { return u.open; }
 int pu_bank(void) { return u.open == PG_MAIN ? 0 : u.bank[u.open == PG_ALL]; }
 static int hand(void) { return u.open >= 0 && u.open < NL ? u.open : -1; }
 static int all(int bank) { return u.open == PG_ALL && u.bank[1] == bank; }
-enum { B_MACHINE, B_ECHO, B_ROOM, B_ALL, B_CHORDS, B_SCENES, NBANK };
-static int banks(void) { return hand() >= 0 ? 5 : NBANK; }
+enum { B_MACHINE, B_ECHO, B_ROOM, B_ALL, B_CHORDS, B_SCENES, B_SAMPLES, NBANK };
+enum { Z_SOUND, Z_OSC, Z_ENV, Z_FILT, Z_MOVE, Z_SPACE, Z_PATT, Z_DICE, NZ };
+static int none(int l, int bk) { return l == L_DUST && (bk == Z_ENV || bk == Z_PATT); }     /* the dust has no notes: these pages would do nothing */
+static int banks(void) { return hand() >= 0 ? NZ : NBANK; }
+static int lk(int bk, int k) { static const uint8_t B[NZ] = {0, LK_OSC, LK_OSC + 4, LK_FILT, LK_RATE, LK_ECHO, LK_TURN, LK_ROLL}; return B[bk] + k; }
+static int sampled(int l) { return pv.x.type[l] > pd_own(l); }
 static const char *const LN[NL] = {"Kopák", "Tikání", "Basa", "Akord", "Melodie", "Prach"};
-static const char *const BN[2][NBANK] = {{"Zvuk", "Filtr", "Pohyb", "Prostor", "Vzor", ""}, {"Autopilot", "Echo", "Sál", "Celek", "Akordy", "Scény"}};
+static const char *const BN[2][NZ] = {{"Zvuk", "Oscilátor", "Obálka", "Filtr", "Pohyb", "Prostor", "Vzor", "Kostka"}, {"Autopilot", "Echo", "Sál", "Celek", "Akordy", "Scény", "Samply", ""}};
 static const char *const KN[NL][4] = {{"Ladění", "Délka", "Náraz", "Síla"}, {"Barva", "Délka", "Hustota", "Síla"}, {"Barva", "Délka", "Klouzání", "Síla"},
     {"Jas", "Délka", "Rozladění", "Síla"}, {"Barva", "Délka", "Zvonek", "Síla"}, {"Praskání", "Šum", "Kolísání", "Síla"}};
-static const char *const KB[4][4] = {{"Filtr", "Rezonance", "Zkreslení", "Strana"}, {"Rychlost", "Hloubka", "Cíl", "Tvar"}, {"Echo", "Sál", "Pumpa", "Šance"}, {"Posun", "Výška", "Kostka", "Smyčka"}};
-static const char *const KA[NBANK][4] = {{"Autopilot", "Paměť", "Kostka", "Houpání"}, {"Čas", "Návrat", "Barva", "Síla"}, {"Velikost", "Barva", "Síla", "Šířka"}, {"Pumpa", "Dech", "Filtr", "Zkreslení"}, {"Tón", "Typ", "Obrat", "Délka"}, {"Délka", "Mlha", "Filtr", "Řetěz"}};
+static const char *const KB[NZ][4] = {{0, 0, 0, 0}, {"Vlna", "FM", "Poměr", "Šum"}, {"Náběh", "Dozněv", "Skok", "Čas skoku"}, {"Filtr", "Rezonance", "Zkreslení", "Strana"}, {"Rychlost", "Hloubka", "Cíl", "Tvar"},
+    {"Echo", "Sál", "Pumpa", "Šance"}, {"Posun", "Výška", "Počet", "Smyčka"}, {"Zvuk", "Divokost", "Vzor", "Zpět"}};
+static const char *const KS[4] = {"Začátek", "Délka", "Ladění", "Směr"};
+static const char *const KA[NBANK][4] = {{"Autopilot", "Paměť", "Kostka", "Houpání"}, {"Čas", "Návrat", "Barva", "Síla"}, {"Velikost", "Barva", "Síla", "Šířka"}, {"Pumpa", "Dech", "Filtr", "Zkreslení"}, {"Tón", "Typ", "Obrat", "Délka"}, {"Délka", "Mlha", "Filtr", "Řetěz"}, {"Zdroj", "Délka", "Nahrát", "Smazat"}};
 static const char *const KM[4] = {"Prach", "Houpání", "Mlha", "Paměť"};
 static const uint8_t PM[4] = {P_DUST, P_SWING, P_MIST, P_MEM};
 static const char *const TY[NL][8] = {{"Měkký", "Hluboký", "Tvrdý", "Dřevo", "Drť"}, {"Vzduch", "Kov", "Papír", "Šejkr", "Zrno"}, {"Sub", "Pila", "Čtverec", "FM", "Dvojitá"},
     {"Pily", "Čtverce", "Varhany", "Sklo", "Dech"}, {"Klávesy", "Sklo", "Plsť", "Jazýček", "Kalimba", "Píšťala", "Zvon", "Harmonium"}, {"Deska", "Páska", "Déšť", "Rádio", "Kotelna"}};
+static const char *const TG[NL][PD_NGEN] = {{"808", "Guma", "Klub", "Krabice", "Plech", "Srdce", "Boty", "Sud", "Laser", "Hrom"},
+    {"Čip", "Zvonky", "Písek", "Kapka", "Dech", "Klik", "Jiskra", "Bajt", "Papírek", "Miska"}, {"Hloubka", "Dřevo", "Elektro", "Kyselina", "Osmibit", "Guma", "Podlaha", "Motor", "Struna", "Skluz"},
+    {"Rhodes", "Mlha", "Zvonky", "Osmibit", "Smyčce", "Sklo", "Vítr", "Kov", "Dub", "Sbor"}, {"Epiano", "Marimba", "Flétna", "Smyčec", "Gong", "Loutna", "Hračka", "Hrací skříň", "Duch", "Stará páska"},
+    {"Trafo", "Vlak", "Stroj", "Mísa", "Modem", "Lednice", "Moře", "Chrám", "Tunel", "Dráty"}};
 static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H"};
 static const char *const CT[PD_NTYPE] = {"m9", "m7", "m", "m11", "maj9", "maj7", "", "7", "9", "sus4", "sus2", "dim", "5"};
 static const char *const SCN[PD_NSCALE] = {"Moll", "Dórská", "Temná", "Dur", "Harmonická", "Japonská"};
@@ -163,6 +174,18 @@ static const char *const ET[7] = {"1/16", "1/8", "3/16", "1/4", "5/16", "3/8", "
 
 static char *app(char *p, const char *q) { while (*q) *p++ = *q++; *p = 0; return p; }
 static void barsof(char *b, int n) { app(num(b, n), n == 1 ? " takt" : n < 5 ? " takty" : " taktů"); }
+static const char *tname(int l, int t)       /* a sound's name */
+{
+    static char b[24]; int s = t - pd_own(l) - 1, i;
+    if (t < pd_nleg(l)) return TY[l][t];
+    if (t < pd_own(l)) return TG[l][t - pd_nleg(l)];
+    if (s < 0) return "Vlastní";
+    b[0] = (char)('1' + s); b[1] = ' ';
+    for (i = 0; i < 16; i++) b[2 + i] = pd_smp[s].len ? pd_smp[s].name[i] : 0;
+    b[18] = 0; return b;
+}
+static void cut(char *b, const pd_font_t *f, int w) { int n = 0; while (b[n]) n++; while (n && width(f, b) > w) { n--; while (n && ((uint8_t)b[n] & 0xC0) == 0x80) n--; b[n] = 0; } }
+static void secs(char *b, uint32_t len, int div) { int t = (int)((len * (uint32_t)div + 2205u) / 4410u); char *p = num(b, t / 10); *p++ = ','; app(num(p, t % 10), " s"); }
 static const char *chord_name(int slot)
 {
     static char b[12]; int8_t c[5]; int t = pd_chord(slot, c);
@@ -176,14 +199,24 @@ static int value(int k, int *lo, int *hi, int *mid, char *b)
     int l = hand(), bk = pu_bank(), v = 0, i;
     *lo = 0; *hi = 100; *mid = 0; b[0] = 0;
     if (l >= 0) {
-        i = bk * 4 + k; v = pv.x.lp[l][i];
-        if (i < 8 || (i >= LK_ECHO && i < LK_CHANCE)) *mid = i != LK_RES && i != LK_DRIVE;
-        if (i == LK_RATE) { *hi = 8; app(b, LR[v]); }
+        i = lk(bk, k); v = i < NLK ? pv.x.lp[l][i] : i < NLX ? pv.os[l][i - LK_OSC] : i == LK_WILD ? pv.wild : 50;
+        if (bk == Z_OSC && sampled(l)) {
+            if (k < 2) app(num(b, v), " %");
+            else if (k == 2) { *mid = 1; num(app(b, v > 50 ? "+" : ""), (v - 50) / 2); }
+            else app(b, v < 34 ? "Dopředu" : v < 68 ? "Pozpátku" : "Dokola");
+        } else if (bk == Z_OSC) {
+            static const char *const V[4] = {"Sinus", "Trojúhelník", "Pila", "Čtverec"};
+            if (k == 0) app(b, V[(v * 3 + 50) / 100]);
+        } else if (bk == Z_ENV) { if (k == 1 && v >= 100) app(b, "Napořád"); if (k == 2) { *mid = 1; if (v != 50) num(app(b, v > 50 ? "+" : ""), v - 50); else app(b, "Žádný"); } }
+        else if (bk == Z_DICE) { if (k != 1) { *mid = 1; app(b, k == 3 ? "Zpět/vpřed" : k == 2 && l == L_DUST ? "-" : "Otoč"); } }
+        else if (i < 8 || (i >= LK_ECHO && i < LK_CHANCE)) *mid = i != LK_RES && i != LK_DRIVE;
+        if (bk == Z_OSC || bk == Z_ENV || bk == Z_DICE) ;
+        else if (i == LK_RATE) { *hi = 8; app(b, LR[v]); }
         else if (i == LK_DEST) { *hi = 3; app(b, LD[v]); }
         else if (i == LK_SHAPE) { *hi = 3; app(b, LS[v]); }
         else if (i == LK_CHANCE) app(num(b, v), " %");
         else if (i == LK_LEN) { *lo = 1; *hi = pd_max(l, i); app(num(b, v), v == 1 ? " krok" : v < 5 ? " kroky" : " kroků"); }
-        else if (i >= LK_TURN) { *mid = 1; v = 50; app(b, i == LK_DICE ? "Otoč" : "+/-"); }
+        else if (i >= LK_TURN && i < NLK) { *mid = 1; v = 50; app(b, "+/-"); }
         else if (i == LK_FILT) filt(b, v);
         else if (i == LK_PAN) { if (v == 50) app(b, "Střed"); else num(app(b, v < 50 ? "Vlevo " : "Vpravo "), v < 50 ? 100 - 2 * v : 2 * v - 100); }
     } else if (all(B_MACHINE)) {
@@ -207,6 +240,10 @@ static int value(int k, int *lo, int *hi, int *mid, char *b)
         else if (k == 1) v = pv.par[P_MIST];
         else if (k == 2) { v = pv.x.fx[FX_FILT]; *mid = 1; filt(b, v); }
         else { v = pv.x.chain; *hi = 1; app(b, v ? "Zapnutý" : "Vypnutý"); }
+    } else if (all(B_SAMPLES)) {
+        if (k == 0) { v = u.src; *hi = NL; app(b, v ? LN[v - 1] : "Všechno"); }
+        else if (k == 1) { v = u.quarter; *hi = 1; app(b, v ? "3 s, tmavší" : "1,5 s"); }
+        else { v = 50; *mid = 1; app(b, k == 3 ? "Otoč 2x" : pv.srec == 1 ? "Čekám" : pv.srec ? "Nahrávám" : "Otoč"); }
     } else {
         v = pv.par[PM[k]];
         if (k == 1) { *lo = 50; *hi = 72; app(num(b, v), " %"); }
@@ -217,7 +254,7 @@ static int value(int k, int *lo, int *hi, int *mid, char *b)
 static const char *kname(int k)
 {
     int l = hand(), bk = pu_bank();
-    if (l >= 0) return bk == 0 ? KN[l][k] : bk == 4 && k == 1 && l != L_BASS && l != L_MEL ? "Důraz" : KB[bk - 1][k];
+    if (l >= 0) return bk == 0 ? KN[l][k] : bk == Z_PATT && k == 1 && l != L_BASS && l != L_MEL ? "Důraz" : bk == Z_OSC && sampled(l) ? KS[k] : KB[bk][k];
     return u.open == PG_ALL ? KA[bk][k] : KM[k];
 }
 const char *pu_enc_label(int e)
@@ -232,7 +269,7 @@ const char *pu_enc_value(int e)
     static char b[32]; int lo, hi, mid, l = hand(), i, n;
     if (e >= E_K1) { value(e - E_K1, &lo, &hi, &mid, b); return b; }
     if (e == E_SELECT) { if (u.open == PG_MAIN) { num(b, pv.par[P_BPM]); return b; } return BN[l < 0][pu_bank()]; }
-    if (e == E_ALGO) { if (l >= 0) return TY[l][pv.x.type[l] & 7]; if (all(B_CHORDS)) { num(b, pv.x.nch); return b; } app(app(b, NN[pv.par[P_KEY]]), pv.x.scale == 3 ? " dur" : " moll"); return b; }
+    if (e == E_ALGO) { if (l >= 0) return tname(l, pv.x.type[l]); if (all(B_CHORDS)) { num(b, pv.x.nch); return b; } app(app(b, NN[pv.par[P_KEY]]), pv.x.scale == 3 ? " dur" : " moll"); return b; }
     if (l == L_DUST) return "-";
     if (l >= 0) { for (n = i = 0; i < bars(l) * 16; i++) n += vel(l, i) != 0; app(num(b, n), " not"); return b; }
     return all(B_CHORDS) ? SCN[pv.x.scale % PD_NSCALE] : name(u.sel);
@@ -273,7 +310,7 @@ void pu_enc(int e, int d, uint32_t ms)
     u.ms = ms;
     if (u.map) { u.touch = e; return; }
     if (e == E_SELECT && u.open != PG_MAIN) {
-        v = bk + (d > 0 ? 1 : -1); u.bank[l < 0] = v < 0 ? 0 : v >= banks() ? banks() - 1 : v; u.title[0] = 0; u.turned = 9; u.msg_until = ms + 1100;
+        v = bk; do v = (v + (d > 0 ? 1 : -1) + banks()) % banks(); while (l >= 0 && none(l, v)); u.bank[l < 0] = v; u.title[0] = 0; u.turned = 9; u.msg_until = ms + 1100;
         return;
     }
     if (e == E_PRESET && l < 0 && !all(B_CHORDS)) {
@@ -284,7 +321,7 @@ void pu_enc(int e, int d, uint32_t ms)
     }
     if (e < E_K1) {
         if (e == E_SELECT) { v = pv.par[P_BPM] + d; num(b, v < 60 ? 60 : v > 150 ? 150 : v); pd_send(C_PAR, P_BPM, d); show("Tempo", b); }
-        else if (l >= 0 && e == E_ALGO) { v = pv.x.type[l] + d; hi = pd_types(l) - 1; pd_send(C_TYPE, l, d); show("Typ zvuku", TY[l][v < 0 ? 0 : v > hi ? hi : v]); }
+        else if (l >= 0 && e == E_ALGO) { pd_send(C_TYPE, l, d); show("Typ zvuku", tname(l, pd_type_next(l, d))); }
         else if (l >= 0) { if (l != L_DUST) { pd_send(C_MORE, l, d < -8 ? -8 : d > 8 ? 8 : d); show(LN[l], d > 0 ? "víc not" : "míň not"); } }
         else if (all(B_CHORDS) && e == E_ALGO) { v = pv.x.nch + d; v = v < 1 ? 1 : v > PD_NCH ? PD_NCH : v; pd_send(C_NCH, 0, d); if (u.slot >= v) u.slot = (uint8_t)(v - 1); num(b, v); show("Počet akordů", b); }
         else if (all(B_CHORDS)) { v = pv.x.scale + d; pd_send(C_SCALE, 0, d); show("Stupnice melodie", SCN[v < 0 ? 0 : v >= PD_NSCALE ? PD_NSCALE - 1 : v]); }
@@ -292,16 +329,21 @@ void pu_enc(int e, int d, uint32_t ms)
         return;
     }
     v = value(k, &lo, &hi, &mid, b); f = hi - lo;
-    if (f >= 100 || (l >= 0 && bk == 4 && k == 3 && (d > 1 || d < -1))) d *= d > 1 || d < -1 ? 4 : 2;    /* a hundred is a long way: two at a time, a fast turn eight or more */
+    if (f >= 100 || (l >= 0 && bk == Z_PATT && k == 3 && (d > 1 || d < -1))) d *= d > 1 || d < -1 ? 4 : 2;    /* a hundred is a long way: two at a time, a fast turn eight or more */
     if (d > 100) d = 100;
     if (d < -100) d = -100;
     if (l >= 0) {
-        f = bk * 4 + k;
+        f = lk(bk, k);
+        if (bk == Z_DICE && k != 1) {
+            if (k == 2 && l == L_DUST) return;
+            pd_send(C_KNOB, l, f + 32 * (d + 128)); show(LN[l], k == 0 ? "nový zvuk" : k == 2 ? "jiný vzor" : d > 0 ? "o hod dál" : "o hod zpátky");
+            return;
+        }
         if (f >= LK_TURN && f < LK_LEN) {
             if (l == L_DUST) return;
             d = d > 0 ? (d + 1) / 2 : -((1 - d) / 2);
             pd_send(C_KNOB, l, f + 32 * (d + 128));
-            show(LN[l], f == LK_TURN ? d > 0 ? "později" : "dřív" : f == LK_DICE ? "jiný vzor" : l == L_BASS || l == L_MEL ? d > 0 ? "výš" : "níž" : d > 0 ? "silněji" : "slaběji");
+            show(LN[l], f == LK_TURN ? d > 0 ? "později" : "dřív" : f == LK_MORE ? d > 0 ? "víc not" : "míň not" : l == L_BASS || l == L_MEL ? d > 0 ? "výš" : "níž" : d > 0 ? "silněji" : "slaběji");
             return;
         }
         pd_send(C_KNOB, l, f + 32 * (d + 128));
@@ -314,6 +356,20 @@ void pu_enc(int e, int d, uint32_t ms)
         pd_send(C_FX, F[bk - B_ECHO][k], d);
     } else if (all(B_CHORDS)) pd_send(C_CHORD, u.slot * 4 + k, d);
     else if (all(B_SCENES)) { if (k == 0) pd_send(C_SCLEN, 0, d); else if (k == 1) pd_send(C_PAR, P_MIST, d); else if (k == 2) pd_send(C_FX, FX_FILT, d); else pd_send(C_CHAIN, 0, d); }
+    else if (all(B_SAMPLES)) {
+        if (k == 0) u.src = u.src + d < 0 ? 0 : u.src + d > NL ? NL : u.src + d;
+        else if (k == 1) u.quarter = d > 0;
+        else if (k == 2) {
+            if (d < 0 || pv.srec == 3 || u.want_smp) { if (pv.srec && pv.srec < 3) { pd_send(C_SREC, -1, 0); show("Nahrávání", "zrušeno"); } }
+            else if (!pv.srec) { if (!pv.on) show("Nejdřív pusť skladbu", "PLAY"); else { pd_send(C_SREC, u.sslot, u.src + 8 * u.quarter); show("Od dalšího taktu", "nahrávám"); } }
+            return;
+        } else {
+            if (!pd_smp[u.sslot].len) return;
+            if ((int32_t)(u.del_until - ms) > 0) { u.want_smp = -(u.sslot + 1); u.del_until = ms; }
+            else { u.del_until = ms + 1500; show("Smazat sampl?", "otoč znovu"); }
+            return;
+        }
+    }
     else pd_send(C_PAR, PM[k], d);
     u.title[0] = 0; u.turned = (uint8_t)(k + 1); u.msg_until = ms + 1100;       /* the screen reads the value as it comes to be */
 }
@@ -325,6 +381,7 @@ void pu_key(int k)
         if (l == L_DUST) pd_send(C_PAD, l, i * 10 / 15);
         else if (l >= 0) pd_send(C_STEP, l + 8 * u.brush[l], i + 16 * (u.bar && u.bar <= bars(l) ? 1 << (u.bar - 1) : 15));
         else if (all(B_CHORDS) && i < PD_NCH) { if (i >= pv.x.nch) pd_send(C_NCH, 0, i + 1 - pv.x.nch); u.slot = (uint8_t)i; pd_send(C_HEAR, i, 0); }
+        else if (all(B_SAMPLES) && i < PD_NSMP) { u.sslot = (uint8_t)i; pd_send(C_TRY, i, 0); }
         else if (all(B_SCENES) && i < PD_NSC) pd_send(C_SCENE, i, 0);
         else pd_send(C_KEY, i + 1, 0);
     }
@@ -342,7 +399,7 @@ void pu_button(int b, int down, uint32_t ms)
     if (b <= K_GLO) {                        /* opens the layer; the open one, or any among the scenes: mutes it */
         if (!down) return;
         if (l == b || all(B_SCENES)) { pd_send(C_MUTE, b, 0); show(LN[b], pv.mute[b] ? "hraje" : "ticho"); }
-        else { u.open = b; u.bar = 0; u.msg_until = ms; }
+        else { u.open = b; u.bar = 0; u.msg_until = ms; if (none(b, u.bank[0])) u.bank[0] = Z_SOUND; }
         return;
     }
     if (b == K_HOME) {                       /* a tap: back, or the whole; held: the map */
@@ -385,6 +442,7 @@ void pu_tick(uint32_t ms)
     if (u.snapping && pv.snap) {
         i = u.sel >= PD_NSONG ? u.sel - PD_NSONG : pd_store.n;
         pd_store.s[i] = pv.shot; pd_store.m[i] = pv.shot_m;
+        memcpy(pd_osc.os[i], pv.shot_o, sizeof pv.shot_o); pd_osc.gen = ++pd_store.rsv[0];
         if (i == pd_store.n) pd_store.n++;
         pd_store.sel = (uint8_t)(i + 1);
         u.sel = PD_NSONG + i; u.snapping = 0; u.want_save = 1;
@@ -392,6 +450,14 @@ void pu_tick(uint32_t ms)
     if (pv.lit) { u.lit = pv.lit; pv.lit = 0; u.lit_until = ms + 150; }
     if ((int32_t)(ms - u.lit_until) >= 0) u.lit = 0;
 }
+int pu_want_smp(void)
+{
+    int w = u.want_smp;
+    u.want_smp = 0;
+    if (!w && pv.srec == 3) { w = pv.sslot + 1; show("Sampl", "ukládám"); }
+    return w;
+}
+void pu_smp_done(int ok) { if (pv.srec == 3) pv.srec = 0; if (ok) show("Sampl", pd_smp[u.sslot].len ? "uložený" : "smazaný"); else show("Sampl", "nejde uložit"); }
 int pu_want_save(void) { int w = u.want_save; u.want_save = 0; return w; }
 void pu_saved(int ok) { if (ok) show("Uloženo", name(u.sel)); else pu_say("Uložení selhalo"); }
 uint32_t pu_lit_buttons(void)
@@ -410,6 +476,7 @@ uint32_t pu_lit_keys(void)
 {
     uint32_t k = 0; int i, l = hand(), b;
     if (all(B_CHORDS)) return 1u << WHITE[pv.on && (u.ms >> 7 & 1) ? pv.ci & 7 : u.slot];
+    if (all(B_SAMPLES)) { for (i = 0; i < PD_NSMP; i++) if (i == u.sslot ? 1 : pd_smp[i].len && !(u.ms >> 7 & 3)) k |= 1u << WHITE[i]; return k; }
     if (all(B_SCENES)) { for (i = 0; i < PD_NSC; i++) if (i == pv.x.cur ? 1 : (pv.x.sc[i][SC_LEN] & 128) && !(u.ms >> 7 & 3)) k |= 1u << WHITE[i]; return k; }
     if (l < 0) return u.lit >= 1 && u.lit <= 16 ? 1u << WHITE[u.lit - 1] : 0;
     if (l == L_DUST) return 0;
@@ -472,7 +539,9 @@ static const int BRIGHT[3] = {255, 250, 240};
 static void cell(uint16_t *px, int x, int y, int w, const char *cap, const char *v, const int *ink)
 {
     text(px, PU_SCENE, &F_small, x, y + 11, cap, SOFT, -1);
-    text(px, PU_SCENE, width(&F_head, v) > w - 4 ? &F_small : &F_head, x, y + 27, v, ink, -1);
+    char b[32]; const pd_font_t *f = width(&F_head, v) > w - 4 ? &F_small : &F_head;
+    copy(b, v, (int)sizeof b); cut(b, f, w - 2);
+    text(px, PU_SCENE, f, x, y + 27, b, ink, -1);
 }
 static void left(uint16_t *px, const int *c)          /* which page this is, and the three encoders by the screen's left side */
 {
@@ -485,16 +554,20 @@ static void left(uint16_t *px, const int *c)          /* which page this is, and
 }
 static const char *about(int q)              /* one control, in a line */
 {
-    static const char *const L[5][4] = {{0, 0, 0, "Hlasitost vrstvy"}, {"Vlevo tlumí výšky, vpravo basy", "Zdůrazní místo, kde filtr řeže", "Od tepla až po rozpad", "Vlevo nebo vpravo ve sluchátkách"},
+    static const char *const L[NZ][4] = {{0, 0, 0, "Hlasitost vrstvy"}, {"Od sinusu po čtverec", "Jak moc druhá vlna ohýbá první", "Kolikrát rychleji kmitá druhá vlna", "Kolik je ve zvuku šumu"},
+        {"Jak pomalu zvuk nastoupí", "Jak dlouho doznívá", "O kolik výška na začátku ujede", "Jak rychle se výška vrátí"}, {"Vlevo tlumí výšky, vpravo basy", "Zdůrazní místo, kde filtr řeže", "Od tepla až po rozpad", "Vlevo nebo vpravo ve sluchátkách"},
         {"Jak rychle se zvuk vlní", "Jak moc. Na nule se neděje nic", "Co se vlní: filtr, síla, výška, strany", "Tvar vlny, Náhoda skáče"},
-        {"Kolik vrstvy jde do ozvěny", "Kolik vrstvy jde do dozvuku", "Jak moc ji stlačí kopák", "S jakou šancí krok zazní"}, {"Posune celý vzor o krok", "O tón výš nebo níž, u bicích síla", "Každé otočení hodí jiný vzor", "Po kolika krocích se vrstva opakuje"}};
+        {"Kolik vrstvy jde do ozvěny", "Kolik vrstvy jde do dozvuku", "Jak moc ji stlačí kopák", "S jakou šancí krok zazní"}, {"Posune celý vzor o krok", "O tón výš nebo níž, u bicích síla", "Přidá nebo ubere noty", "Po kolika krocích se vrstva opakuje"},
+        {"Každé otočení vymyslí nový zvuk", "Málo: ohne tenhle. Hodně: úplně jiný", "Každé otočení hodí jiný vzor", "Vrátí předchozí zvuky, i ručně upravené"}};
+    static const char *const LS2[4] = {"Odkud sampl začne", "Jak velký kus z něj hraje", "O kolik půltónů výš nebo níž", "Dopředu, pozpátku, dokola"};
     static const char *const A[NBANK][4] = {{"Zapnutý: skladba se mění sama", "Na 100 se vzor nemění", "Každé otočení hodí jiný vzor", "Swing a drobné opožďování"},
         {"Za jak dlouho se ozvěna vrátí", "Kolikrát se zopakuje", "Tmavá nebo jasná ozvěna", "Jak je hlasitá"}, {"Od pokoje po katedrálu", "Tmavý nebo jasný dozvuk", "Jak je hlasitý", "Úzký nebo široký"},
         {"Jak moc kopák stlačí ostatní", "Jak dlouho to trvá", "Filtr přes celou skladbu", "Zkreslení přes celou skladbu"}, {"Základní tón akordu", "Moll, dur, septakordy...", "Který tón je dole", "Kolik taktů akord zní"},
-        {"Kolik taktů scéna trvá v řetězu", "Mlha v téhle scéně", "Filtr v téhle scéně", "Scény se střídají samy"}};
+        {"Kolik taktů scéna trvá v řetězu", "Mlha v téhle scéně", "Filtr v téhle scéně", "Scény se střídají samy"},
+        {"Co nahrát: všechno, nebo jednu vrstvu", "Kratší a jasnější, nebo delší a tmavší", "Nahraje Půdu do vybraného slotu", "Dvakrát otoč a slot je prázdný"}};
     static const char *const M[4] = {"Praskání, šum a zrno", "Swing a drobné opožďování", "Zavře zvuk a přidá prostor", "Nízká pořád něco mění"};
     int l = hand(), bk = pu_bank(), b = q - E_N;
-    if (q >= E_K1 && q < E_N) { const char *s = l >= 0 ? L[bk][q - E_K1] : u.open == PG_ALL ? A[bk][q - E_K1] : M[q - E_K1]; return s ? s : "Zvuk téhle vrstvy"; }
+    if (q >= E_K1 && q < E_N) { const char *s = l >= 0 ? bk == Z_OSC && sampled(l) ? LS2[q - E_K1] : L[bk][q - E_K1] : u.open == PG_ALL ? A[bk][q - E_K1] : M[q - E_K1]; return s ? s : "Zvuk téhle vrstvy"; }
     if (q == E_SELECT) return u.open == PG_MAIN ? "Rychlost skladby" : "Listuje stránkami čtyř koleček vpravo";
     if (q == E_ALGO) return l >= 0 ? "Vybírá druh zvuku" : all(B_CHORDS) ? "Kolik akordů se střídá" : "Posune celou skladbu";
     if (q == E_PRESET) return l >= 0 ? "Přidá nebo ubere noty" : all(B_CHORDS) ? "Tóny melodie na bílých klávesách" : "24 hotových a tvoje uložené";
@@ -532,7 +605,7 @@ static void map(uint16_t *px, const int *c)           /* the FM-1 as it lies the
         text(px, PU_SCENE, &F_head, 7, 154, n, c, -1); text(px, PU_SCENE, &F_small, 7, 174, about(u.touch), INK, -1);
         return;
     }
-    text(px, PU_SCENE, &F_small, 7, 149, l >= 0 ? l == L_DUST ? "Všechny klávesy: lupnutí" : "Bílé klávesy: kroky taktu" : all(B_CHORDS) ? "Bílé 1 až 8: vybrat akord" : all(B_SCENES) ? "Bílé 1 až 8: přepnout scénu" : "Bílé klávesy: melodie", INK, -1);
+    text(px, PU_SCENE, &F_small, 7, 149, l >= 0 ? l == L_DUST ? "Všechny klávesy: lupnutí" : "Bílé klávesy: kroky taktu" : all(B_CHORDS) ? "Bílé 1 až 8: vybrat akord" : all(B_SCENES) ? "Bílé 1 až 8: přepnout scénu" : all(B_SAMPLES) ? "Bílé 1 až 8: vybrat a pustit sampl" : "Bílé klávesy: melodie", INK, -1);
     text(px, PU_SCENE, &F_small, 7, 165, l == L_DUST ? "" : l >= 0 ? "Černé klávesy: čím se kreslí" : "Černé klávesy: akord, co právě zní", INK, -1);
     text(px, PU_SCENE, &F_small, 7, 184, "Dotkni se ovladače, řekne víc", c, -1);
 }
@@ -564,16 +637,21 @@ static void whole(uint16_t *px, const int *c)
 {
     int i, k, lo, hi, mid, v; char b[32];
     rect(px, PU_SCENE, 0, 44, W, PU_SCENE - 44, BACK, 200);
-    if (all(B_CHORDS) || all(B_SCENES)) for (i = 0; i < 8; i++) {      /* eight boxes, as the first eight white keys */
+    if (all(B_CHORDS) || all(B_SCENES) || all(B_SAMPLES)) for (i = 0; i < 8; i++) {      /* eight boxes, as the first eight white keys */
         int x = 6 + i % 4 * 58, y = 62 + i / 4 * 64, on, there, hot; const int *ink;
         if (all(B_CHORDS)) { there = i < pv.x.nch; hot = i == u.slot; on = pv.on && i == pv.ci; }
+        else if (all(B_SAMPLES)) { there = pd_smp[i].len != 0; hot = i == u.sslot; on = pv.srec && i == pv.sslot && (pv.srec == 2 || (u.ms >> 7 & 1)); }
         else { there = pv.x.sc[i][SC_LEN] >> 7; hot = i == pv.x.cur; on = i == pv.next_sc - 1 && (u.ms >> 7 & 1); }
         rect(px, PU_SCENE, x, y, 54, 60, hot ? c : RAIL, hot ? 256 : there ? 200 : 60);
         ink = hot ? BACK : there ? INK : SOFT;
         num(b, i + 1); text(px, PU_SCENE, &F_small, x + 4, y + 13, b, ink, -1);
         if (on) rect(px, PU_SCENE, x, y + 56, 54, 4, BRIGHT, 256);
         if (!there) continue;
-        if (all(B_CHORDS)) {
+        if (all(B_SAMPLES)) {
+            for (k = 0; k < 17; k++) b[k] = pd_smp[i].name[k];
+            cut(b, &F_small, 50); text(px, PU_SCENE, &F_small, x + 27, y + 33, b, ink, 0);
+            secs(b, pd_smp[i].len, pd_smp[i].div); text(px, PU_SCENE, &F_small, x + 27, y + 51, b, ink, 0);
+        } else if (all(B_CHORDS)) {
             const char *n = chord_name(i);
             text(px, PU_SCENE, width(&F_head, n) > 50 ? &F_small : &F_head, x + 27, y + 36, n, ink, 0);
             barsof(b, pv.x.ch[i][CH_LEN]); text(px, PU_SCENE, &F_small, x + 27, y + 51, b, ink, 0);
@@ -583,6 +661,7 @@ static void whole(uint16_t *px, const int *c)
         }
     }
     if (all(B_CHORDS)) text(px, PU_SCENE, &F_small, 120, 57, "Bílé klávesy 1 až 8 vybírají akord", SOFT, 0);
+    else if (all(B_SAMPLES)) text(px, PU_SCENE, &F_small, 120, 57, "Pak ho vybereš přes ALGO v každé vrstvě", SOFT, 0);
     else if (all(B_SCENES)) text(px, PU_SCENE, &F_small, 120, 57, "Bílé klávesy přepínají, vrstvy tlumí", SOFT, 0);
     else for (i = 0; i < 4; i++) {
         int x = 30 + i * 60, h;
@@ -657,8 +736,8 @@ void pu_scene(uint16_t *px)
         char b[32]; const char *m = u.msg, *q = u.title; const pd_font_t *f;
         int y = pg == PG_MAIN ? 58 : 19, lo, hi, mid;         /* clear of the steps */
         if (u.turned == 9) { m = BN[hand() < 0][pu_bank()]; q = "Stránka"; }
-        else if (u.turned) { value(u.turned - 1, &lo, &hi, &mid, b); m = b; q = kname(u.turned - 1); }
-        f = width(&F_big, m) <= 200 ? &F_big : &F_head;
+        else if (u.turned) { static char vb[32]; value(u.turned - 1, &lo, &hi, &mid, vb); m = vb; q = kname(u.turned - 1); }
+        copy(b, m, (int)sizeof b); m = b; f = width(&F_big, m) <= 200 ? &F_big : &F_head;
         rect(px, PU_SCENE, 14, y, 212, q[0] ? 52 : 44, BACK, 236);
         if (q[0]) text(px, PU_SCENE, &F_small, 120, y + 15, q, SOFT, 0);
         text(px, PU_SCENE, f, 120, y + (q[0] ? 42 : 30) - (f == &F_big ? 0 : 3), m, c, 0);
