@@ -125,7 +125,7 @@ typedef struct { float w, fm, ratio, nz, ka, kd, kj, jmp; const uint8_t *d; floa
 enum { O_KICK, O_HAT, O_CLAP, O_WOOD, O_BASS, O_MEL, O_DUST = O_MEL + 6, NOV = O_DUST + 2 };
 typedef struct { float p, q, inc, env, mod, bell, att, v, pan; } mel_t;
 #define NEV 32
-#define ECHO 22000                           /* half rate, 1 s; a longer echo is halved until it fits */
+#define ECHO 20700                           /* half rate, .94 s; a longer echo is halved until it fits */
 #define LEN0 (4447 + 48)
 static struct {
     const song_t *g;
