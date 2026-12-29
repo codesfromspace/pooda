@@ -110,7 +110,7 @@ for b, algo in (("FX", 6), ("SEL", 10), ("ENV", 11), ("LFO", 9), ("EDIT", 12), (
     first = False
 all_on = "300:pot:1023,1500:PLAY,1600:PLAY^," + ",".join(k) + f",{at}:HOME,{at + 60}:HOME^,{at + 200}:HOME,{at + 260}:HOME^,{at + 320}:SEQ,{at + 380}:SEQ^," + ",".join(f"{at + 600 + 150 * i}:n{(i * 7) % 27},{at + 670 + 150 * i}:n{(i * 7) % 27}^" for i in range(50))
 limit = None
-cold = f",{at + 2500}:OCTUP,{at + 6000}:OCTUP^"      # and the freeze held over it
+cold_at, cold = at + 5000, f",{at + 2500}:OCTUP,{at + 6000}:OCTUP^"      # and the freeze held over it
 for mhz in (360, 300, 240, 192):
     r = bench(all_on + cold, at + 9000, mhz=mhz)
     l = late(r["pcm"]) if r else -1
@@ -141,7 +141,7 @@ for chip in ("p25q80", "uc25hq80"):
         check(len(set(body)) > 60 and body.count(0xFF) < 8000, f"and it is sound: {len(set(body))} different bytes")
         s = screen("100:pot:1023,900:HOME,1000:HOME^,1200:e0:-1", 3200, chip, f, f"app/build/screens/sample-{chip}.ppm")
         check(len(s) == 240, "the samples' page after the power cycle")
-s = screen(all_on + cold, at + 5000, keep="app/build/screens/hand.ppm")
+s = screen(all_on + cold, cold_at, keep="app/build/screens/hand.ppm")
 cold_px = lambda s: sum(r[i + 2] > r[i] + 40 for r in s for i in range(0, 720, 3))
 check(cold_px(s) > 1500, f"the screen is cold while the freeze is held: {cold_px(s)} pixels")
 print("== a knob's way, taken with REC held, saved, and there after the power cycle")
